@@ -206,10 +206,12 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(List.of(
+        config.setAllowedOriginPatterns(List.of(
             "http://localhost:3000",  // React (Create React App)
             "http://localhost:5173",  // Vite (React/Vue)
-            "http://localhost:4200"   // Angular
+            "http://localhost:4200",  // Angular
+            "https://*.up.railway.app", // Railway producción
+            "https://*.railway.app"
         ));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Requested-With"));
