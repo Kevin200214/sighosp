@@ -93,6 +93,9 @@ class RegistroRequestDto {
              message = "La contraseña debe tener al menos una mayúscula y un número")
     private String password;
 
+    /** Opcional: solo aplica si rol == MEDICO. Especialidad médica para crear el PerfilMedico. */
+    private com.sighosp.entity.Especialidad especialidad;
+
     // Getters & Setters
     public String getNombreCompleto() { return nombreCompleto; }
     public void setNombreCompleto(String v) { this.nombreCompleto = v; }
@@ -108,6 +111,8 @@ class RegistroRequestDto {
     public void setRol(Role v) { this.rol = v; }
     public String getPassword() { return password; }
     public void setPassword(String v) { this.password = v; }
+    public com.sighosp.entity.Especialidad getEspecialidad() { return especialidad; }
+    public void setEspecialidad(com.sighosp.entity.Especialidad v) { this.especialidad = v; }
 }
 
 /**

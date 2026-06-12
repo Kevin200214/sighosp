@@ -3,7 +3,11 @@ package com.sighosp.service;
 import com.sighosp.dto.AuthDtos;
 import com.sighosp.entity.TipoDocumento;
 import com.sighosp.entity.Usuario;
+import com.sighosp.entity.Role;
+import com.sighosp.entity.Especialidad;
+import com.sighosp.entity.PerfilMedico;
 import com.sighosp.repository.UsuarioRepository;
+import com.sighosp.repository.PerfilMedicoRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -24,11 +28,14 @@ public class UsuarioService implements UserDetailsService {
 
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
+    private final PerfilMedicoRepository perfilMedicoRepository;
 
     public UsuarioService(UsuarioRepository usuarioRepository,
-                          PasswordEncoder passwordEncoder) {
+                          PasswordEncoder passwordEncoder,
+                          PerfilMedicoRepository perfilMedicoRepository) {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
+        this.perfilMedicoRepository = perfilMedicoRepository;
     }
 
     /**
@@ -75,6 +82,22 @@ public class UsuarioService implements UserDetailsService {
 
         Usuario guardado = usuarioRepository.save(usuario);
         log.info("Usuario registrado: {} con rol: {}", guardado.getCorreo(), guardado.getRol());
+
+        // Si el nuevo usuario es MEDICO, crear automáticamente su Perfil Médico
+        // para que aparezca en la lista de médicos disponibles al agendar citas.
+        if (guardado.getRol() == Role.MEDICO) {
+            Especialidad especialidad = dto.getEspecialidad() != null
+                    ? dto.getEspecialidad() : Especialidad.MEDICINA_GENERAL;
+
+            PerfilMedico perfil = new PerfilMedico();
+            perfil.setUsuario(guardado);
+            perfil.setEspecialidad(especialidad);
+            perfil.setDuracionCitaMin(30);
+            perfil.setAceptaTelemedicina(true);
+            perfilMedicoRepository.save(perfil);
+            log.info("PerfilMedico creado para {} con especialidad {}", guardado.getCorreo(), especialidad);
+        }
+
         return guardado;
     }
 

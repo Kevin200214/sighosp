@@ -72,6 +72,29 @@
           <span class="field-error" id="err-rol"></span>
         </div>
 
+        <!-- Especialidad (solo visible si rol = MEDICO) -->
+        <div class="form-group" id="grupoEspecialidad" style="grid-column: span 2; display:none;">
+          <label for="especialidad">Especialidad médica *</label>
+          <select id="especialidad">
+            <option value="MEDICINA_GENERAL">Medicina General</option>
+            <option value="PEDIATRIA">Pediatría</option>
+            <option value="GINECOLOGIA">Ginecología</option>
+            <option value="CARDIOLOGIA">Cardiología</option>
+            <option value="DERMATOLOGIA">Dermatología</option>
+            <option value="ORTOPEDIA">Ortopedia</option>
+            <option value="NEUROLOGIA">Neurología</option>
+            <option value="PSIQUIATRIA">Psiquiatría</option>
+            <option value="OFTALMOLOGIA">Oftalmología</option>
+            <option value="OTORRINOLARINGOLOGIA">Otorrinolaringología</option>
+            <option value="UROLOGIA">Urología</option>
+            <option value="ENDOCRINOLOGIA">Endocrinología</option>
+            <option value="ONCOLOGIA">Oncología</option>
+            <option value="NEUMOLOGIA">Neumología</option>
+            <option value="GASTROENTEROLOGIA">Gastroenterología</option>
+          </select>
+          <span class="field-error" id="err-especialidad"></span>
+        </div>
+
         <!-- Contraseña -->
         <div class="form-group">
           <label for="password">Contraseña *</label>
@@ -127,6 +150,12 @@
   }
   cargarRoles();
 
+  // Mostrar/ocultar campo de especialidad según el rol elegido
+  document.getElementById('rol').addEventListener('change', (e) => {
+    const grupo = document.getElementById('grupoEspecialidad');
+    grupo.style.display = (e.target.value === 'MEDICO') ? 'block' : 'none';
+  });
+
   // Validaciones en tiempo real (F-02)
   const validations = {
     nombreCompleto: v => v.length < 3 ? 'Mínimo 3 caracteres.' : '',
@@ -175,7 +204,10 @@
           correo:    document.getElementById('correo').value.trim(),
           telefono:  document.getElementById('telefono').value.trim(),
           rol:       document.getElementById('rol').value,
-          password:  document.getElementById('password').value
+          password:  document.getElementById('password').value,
+          especialidad: document.getElementById('rol').value === 'MEDICO'
+                          ? document.getElementById('especialidad').value
+                          : null
         })
       });
       showAlert('alert-reg', '¡Cuenta creada exitosamente! Redirigiendo al login…', 'success');
