@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Resultados de Laboratorio – SIGHOSP</title>
+<link rel="stylesheet" href="/css/sighosp.css">
+<style>
+  .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 24px; }
+  .stat-card {
+    background: var(--white); border-radius: 12px; padding: 18px 20px;
+    box-shadow: var(--shadow); border: 1px solid var(--gray-100);
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .form-group { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
+  .form-group label { font-size: 0.82rem; font-weight: 600; color: var(--gray-600); }
+  .form-group input, .form-group select {
+    border: 1.5px solid var(--gray-200); border-radius: 7px; padding: 8px 10px;
+    font-size: 0.88rem; background: var(--white); color: var(--gray-800); transition: border-color .2s;
+  }
+  .form-group input:focus, .form-group select:focus {
+    outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(26,111,191,.12);
+  }
+  .page-header {
+    margin-bottom: 24px; padding-bottom: 20px; border-bottom: 2px solid var(--gray-100);
+  }
+  .page-header h2 { margin: 0; font-size: 1.4rem; }
+  .page-header p { color: var(--gray-400); margin: 4px 0 0; font-size: 0.88rem; }
+</style>
+</head>
+<body>
+
+<div id="page-loader">
+  <div class="spinner"></div>
+  <p>Cargando SIGHOSP…</p>
+</div>
+
+<div id="overlay" class="overlay"></div>
+
+<div class="layout">
+
+  <!-- Menú Lateral -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">SIGH<span>OSP</span></div>
+      <div class="app-sub">ClinicalCare S.A.S.</div>
+    </div>
+    <div class="sidebar-nav" id="sidebar-nav">
+      <div class="spinner" style="width:24px;height:24px;margin:20px auto;"></div>
+    </div>
+    <div class="sidebar-footer">
+      <div class="user-info">
+        <div class="avatar" id="user-avatar">--</div>
+        <div>
+          <div class="user-name" id="user-name">Cargando…</div>
+          <div class="user-role" id="user-role"></div>
+        </div>
+      </div>
+      <button class="btn-logout" onclick="Auth.logout()">🚪 Cerrar Sesión</button>
+    </div>
+  </aside>
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <button class="btn-menu" id="btn-menu">☰</button>
+    <div class="topbar-title">🔬 Registro de Resultados</div>
+    <div class="topbar-right">
+      <div class="avatar" id="topbar-avatar" style="width:32px;height:32px;font-size:.8rem;">--</div>
+      <span id="topbar-username" style="font-size:.875rem;font-weight:600;color:#475569;"></span>
+    </div>
+  </header>
+
+  <main class="main-content">
+  <div class="page-container" style="padding:0;background:none;box-shadow:none;">
+  <div id="alert-page" class="alert" style="margin-bottom:14px;"></div>
+<div class="page-header">
+    <h2>🔬 Registro de Resultados</h2>
+    <p>Laboratorista – Ingreso de resultados por código LOINC (F-28)</p>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card"><div class="stat-num" id="statTotal" style="color:var(--primary);">–</div><div class="stat-label">Órdenes en cola</div></div>
+    <div class="stat-card"><div class="stat-num" id="statPendientes" style="color:#f59e0b;">–</div><div class="stat-label">Exámenes pendientes</div></div>
+    <div class="stat-card"><div class="stat-num" id="statCriticos" style="color:#ef4444;">–</div><div class="stat-label">Resultados críticos</div></div>
+  </div>
+
+  <div class="card-section">
+    <div class="section-header">
+      <span class="section-title">📋 Cola de Órdenes Pendientes</span>
+      <input type="text" id="buscar" placeholder="Buscar paciente o código..." 
+        style="border:1px solid var(--border);border-radius:7px;padding:6px 12px;font-size:0.85rem;"
+        onkeyup="filtrar()">
+    </div>
+    <table>
+      <thead>
+        <tr><th>Código</th><th>Paciente</th><th>Exámenes</th><th>Pendientes</th><th>Estado</th><th>Fecha</th><th>Acción</th></tr>
+      </thead>
+      <tbody id="tbodyOrdenes">
+        <tr><td colspan="7" style="text-align:center;color:var(--text-secondary);">Cargando...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div><!-- /.page-container -->
+  </main>
+</div><!-- /.layout -->
+
+<!-- Modal ingresar resultados -->
+<div class="modal-overlay" id="modalResultados">
+  <div class="modal" style="width:600px;">
+    <h3 style="margin:0 0 6px;">Ingresar Resultados (F-28)</h3>
+    <p id="modalSubtitulo" style="color:var(--text-secondary);font-size:0.85rem;margin:0 0 18px;"></p>
+    <div id="listaResultados"></div>
+    <div style="display:flex;gap:10px;margin-top:16px;justify-content:flex-end;">
+      <button class="btn btn-outline" onclick="cerrarModal()">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal ingresar un resultado individual -->
+<div class="modal-overlay" id="modalUnResultado">
+  <div class="modal">
+    <h3 style="margin:0 0 16px;" id="tituloResultado">Ingresar Resultado</h3>
+    <input type="hidden" id="resultadoIdActual">
+    <div class="form-group">
+      <label>Valor del Resultado *</label>
+      <input type="text" id="valorResultado" placeholder="Ej: 95, Negativo, 1.8...">
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+      <div class="form-group">
+        <label>Unidad de Medida</label>
+        <input type="text" id="unidadMedida" placeholder="Ej: mg/dL, %...">
+      </div>
+      <div class="form-group">
+        <label>Rango de Referencia</label>
+        <input type="text" id="rangoReferencia" placeholder="Ej: 70-100">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Estado del Resultado *</label>
+      <select id="estadoResultado">
+        <option value="NORMAL">✅ NORMAL</option>
+        <option value="ANORMAL">⚠️ ANORMAL</option>
+        <option value="CRITICO">🔴 CRÍTICO</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Observaciones</label>
+      <input type="text" id="obsResultado" placeholder="Notas adicionales...">
+    </div>
+    <input type="hidden" id="ordenIdActual">
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:6px;">
+      <button class="btn btn-outline" onclick="document.getElementById('modalUnResultado').classList.remove('active')">Cancelar</button>
+      <button class="btn btn-primary" onclick="guardarResultado()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/sighosp.js"></script>
+<script>
+if (!requireAuth(['LABORATORISTA','ADMINISTRADOR','ADMINISTRATIVO'])) { /* redirige */ }
+
+renderUserBar();
+initSidebarToggle();
+hideLoader();
+
+(async () => {
+  try {
+    const data = await apiFetch('/dashboard/medico');
+    if (data.modulosMenu) buildSidebar(data.modulosMenu, '/laboratorio-resultados.html');
+  } catch(e) {
+    const nav = document.getElementById('sidebar-nav');
+    if (nav) nav.innerHTML = '';
+  }
+})();
+
+const token = Auth.token();
+const user = Auth.user() || {};
+let todasOrdenes = [];
+
+async function cargarOrdenes() {
+  const res = await fetch('/api/laboratorio/ordenes', { headers: { Authorization: 'Bearer ' + token } });
+  const todas = await res.json();
+  todasOrdenes = todas.filter(o => o.estado !== 'COMPLETADA' && o.estado !== 'CANCELADA');
+  renderOrdenes(todasOrdenes);
+  // Stats
+  const resCompletas = await fetch('/api/laboratorio/ordenes', { headers: { Authorization: 'Bearer ' + token } });
+  const lista = await resCompletas.json();
+  document.getElementById('statTotal').textContent = todasOrdenes.length;
+  document.getElementById('statPendientes').textContent = todasOrdenes.reduce((a, o) => a + (o.totalExamenes - o.completados), 0);
+  // Criticos: cargar por detalle no es eficiente en demo, usamos un valor simulado
+  document.getElementById('statCriticos').textContent = '–';
+}
+
+function renderOrdenes(lista) {
+  const tbody = document.getElementById('tbodyOrdenes');
+  if (!lista.length) { tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-secondary);">No hay órdenes pendientes</td></tr>'; return; }
+  const estadoClass = { PENDIENTE: 'badge-pendiente', EN_PROCESO: 'badge-proceso', COMPLETADA: 'badge-completada' };
+  tbody.innerHTML = lista.map(o => `
+    <tr>
+      <td style="font-family:monospace;font-size:0.8rem;">${o.codigoOrden || '–'}</td>
+      <td>${o.pacienteNombre}</td>
+      <td style="text-align:center;">${o.totalExamenes}</td>
+      <td style="text-align:center;"><b style="color:#f59e0b;">${o.totalExamenes - o.completados}</b></td>
+      <td><span class="badge ${estadoClass[o.estado] || ''}">${o.estado}</span></td>
+      <td style="font-size:0.8rem;">${new Date(o.fechaSolicitud).toLocaleDateString('es-CO')}</td>
+      <td><button onclick="abrirOrden(${o.id})" class="btn btn-primary btn-sm">Ingresar</button></td>
+    </tr>`).join('');
+}
+
+function filtrar() {
+  const q = document.getElementById('buscar').value.toLowerCase();
+  renderOrdenes(todasOrdenes.filter(o => o.pacienteNombre.toLowerCase().includes(q) || (o.codigoOrden || '').toLowerCase().includes(q)));
+}
+
+async function abrirOrden(id) {
+  const res = await fetch('/api/laboratorio/ordenes/' + id, { headers: { Authorization: 'Bearer ' + token } });
+  const det = await res.json();
+  document.getElementById('modalSubtitulo').textContent = `Orden ${det.codigoOrden} · ${det.pacienteNombre}`;
+  const colorBorde = { PENDIENTE: 'pendiente', NORMAL: 'normal', ANORMAL: 'anormal', CRITICO: 'critico' };
+  const estadoIcon = { PENDIENTE: '⏳', NORMAL: '✅', ANORMAL: '⚠️', CRITICO: '🔴' };
+  document.getElementById('listaResultados').innerHTML = det.resultados.map(r => `
+    <div class="resultado-fila ${colorBorde[r.estadoResultado] || 'pendiente'}">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <span style="font-family:monospace;font-size:0.78rem;color:var(--text-secondary);">${r.loincCodigo}</span>
+          <span style="font-weight:700;margin-left:10px;">${r.nombreExamen}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          ${r.valorResultado 
+            ? `<span style="font-weight:700;">${r.valorResultado} ${r.unidadMedida || ''}</span> <span>${estadoIcon[r.estadoResultado]}</span>` 
+            : `<button onclick="abrirIngreso(${r.id}, '${r.nombreExamen}', ${det.id})" class="btn btn-primary btn-sm">+ Ingresar</button>`}
+        </div>
+      </div>
+      ${r.rangoReferencia ? `<div style="font-size:0.78rem;color:var(--text-secondary);margin-top:4px;">Ref: ${r.rangoReferencia}</div>` : ''}
+    </div>`).join('');
+  document.getElementById('modalResultados').classList.add('active');
+}
+
+function abrirIngreso(resultadoId, nombre, ordenId) {
+  document.getElementById('resultadoIdActual').value = resultadoId;
+  document.getElementById('ordenIdActual').value = ordenId;
+  document.getElementById('tituloResultado').textContent = nombre;
+  document.getElementById('valorResultado').value = '';
+  document.getElementById('unidadMedida').value = '';
+  document.getElementById('rangoReferencia').value = '';
+  document.getElementById('estadoResultado').value = 'NORMAL';
+  document.getElementById('obsResultado').value = '';
+  document.getElementById('modalUnResultado').classList.add('active');
+}
+
+async function guardarResultado() {
+  const resultadoId = document.getElementById('resultadoIdActual').value;
+  const ordenId = document.getElementById('ordenIdActual').value;
+  const body = {
+    ordenId: parseInt(ordenId),
+    resultadoId: parseInt(resultadoId),
+    valorResultado: document.getElementById('valorResultado').value,
+    unidadMedida: document.getElementById('unidadMedida').value,
+    rangoReferencia: document.getElementById('rangoReferencia').value,
+    estadoResultado: document.getElementById('estadoResultado').value,
+    observaciones: document.getElementById('obsResultado').value,
+  };
+  if (!body.valorResultado) { showAlert('alert-page', 'Ingresa el valor del resultado'); return; }
+  try {
+    const res = await fetch('/api/laboratorio/resultados/' + resultadoId, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) throw new Error('Error al guardar');
+    document.getElementById('modalUnResultado').classList.remove('active');
+    cerrarModal();
+    cargarOrdenes();
+    showAlert('alert-page', 'Resultado registrado correctamente');
+  } catch(e) { showAlert('alert-page', 'Error: ' + e.message); }
+}
+
+function cerrarModal() { document.getElementById('modalResultados').classList.remove('active'); }
+
+cargarOrdenes();
+</script>
+</body>
+</html>

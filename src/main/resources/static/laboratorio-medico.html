@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Laboratorio – SIGHOSP</title>
+<link rel="stylesheet" href="/css/sighosp.css">
+<style>
+  /* Estilos específicos laboratorio-medico */
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+  .stat-card {
+    background: var(--white); border-radius: 12px; padding: 18px 20px;
+    box-shadow: var(--shadow); border: 1px solid var(--gray-100);
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-group { display: flex; flex-direction: column; gap: 4px; }
+  .form-group label { font-size: 0.82rem; font-weight: 600; color: var(--gray-600); }
+  .form-group input, .form-group select, .form-group textarea {
+    border: 1.5px solid var(--gray-200); border-radius: 7px; padding: 8px 10px;
+    font-size: 0.88rem; background: var(--white); color: var(--gray-800); transition: border-color .2s;
+  }
+  .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+    outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(26,111,191,.12);
+  }
+  .examenes-lista { margin-top: 10px; }
+  .examen-row { display: grid; grid-template-columns: 140px 1fr 32px; gap: 8px; align-items: center; margin-bottom: 6px; }
+  .btn-remove { background: #fee2e2; border: none; border-radius: 6px; width: 28px; height: 28px; cursor: pointer; font-size: 1rem; color: #ef4444; }
+  .btn-add-examen {
+    background: var(--gray-50); border: 1.5px dashed var(--gray-200);
+    border-radius: 8px; padding: 9px; width: 100%; cursor: pointer;
+    color: var(--gray-400); font-size: 0.85rem; margin-top: 6px;
+    transition: all .15s;
+  }
+  .btn-add-examen:hover { background: var(--primary-light); color: var(--primary); border-color: var(--primary); }
+  .preset-tag {
+    background: var(--gray-50); border: 1px solid var(--gray-200);
+    border-radius: 14px; padding: 3px 10px; font-size: 0.75rem; cursor: pointer;
+    color: var(--gray-600); transition: all .12s;
+  }
+  .preset-tag:hover { background: var(--primary-light); color: var(--primary); border-color: var(--primary); }
+  .page-header {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    margin-bottom: 24px; padding-bottom: 20px; border-bottom: 2px solid var(--gray-100);
+  }
+  .page-header h2 { margin: 0; font-size: 1.4rem; }
+  .page-header p { color: var(--gray-400); margin: 4px 0 0; font-size: 0.88rem; }
+</style>
+</head>
+<body>
+
+<div id="page-loader">
+  <div class="spinner"></div>
+  <p>Cargando SIGHOSP…</p>
+</div>
+
+<div id="overlay" class="overlay"></div>
+
+<div class="layout">
+
+  <!-- Menú Lateral -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">SIGH<span>OSP</span></div>
+      <div class="app-sub">ClinicalCare S.A.S.</div>
+    </div>
+    <div class="sidebar-nav" id="sidebar-nav">
+      <div class="spinner" style="width:24px;height:24px;margin:20px auto;"></div>
+    </div>
+    <div class="sidebar-footer">
+      <div class="user-info">
+        <div class="avatar" id="user-avatar">--</div>
+        <div>
+          <div class="user-name" id="user-name">Cargando…</div>
+          <div class="user-role" id="user-role"></div>
+        </div>
+      </div>
+      <button class="btn-logout" onclick="Auth.logout()">🚪 Cerrar Sesión</button>
+    </div>
+  </aside>
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <button class="btn-menu" id="btn-menu">☰</button>
+    <div class="topbar-title">🧪 Laboratorio Clínico</div>
+    <div class="topbar-right">
+      <div class="avatar" id="topbar-avatar" style="width:32px;height:32px;font-size:.8rem;">--</div>
+      <span id="topbar-username" style="font-size:.875rem;font-weight:600;color:#475569;"></span>
+    </div>
+  </header>
+
+  <main class="main-content">
+  <div class="page-container" style="padding:0;background:none;box-shadow:none;">
+  <div id="alert-page" class="alert" style="margin-bottom:14px;"></div>
+<div class="page-header">
+    <div>
+      <h2>🧪 Laboratorio Clínico</h2>
+      <p>Gestión de órdenes y resultados (F-27 / F-28)</p>
+    </div>
+    <button class="btn btn-primary" onclick="abrirModalOrden()">+ Nueva Orden</button>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card"><div class="stat-num" id="totalOrdenes" style="color:var(--primary);">–</div><div class="stat-label">Órdenes totales</div></div>
+    <div class="stat-card"><div class="stat-num" id="ordenesPendientes" style="color:#f59e0b;">–</div><div class="stat-label">Pendientes</div></div>
+    <div class="stat-card"><div class="stat-num" id="ordenesCompletadas" style="color:#22c55e;">–</div><div class="stat-label">Completadas</div></div>
+    <div class="stat-card"><div class="stat-num" id="ordenesEnProceso" style="color:#3b82f6;">–</div><div class="stat-label">En proceso</div></div>
+  </div>
+
+  <div class="card-section">
+    <div class="section-header">
+      <span class="section-title">📋 Mis Solicitudes</span>
+      <input type="text" id="buscarOrden" placeholder="Buscar por paciente..." 
+        style="border:1px solid var(--border);border-radius:7px;padding:6px 12px;font-size:0.85rem;"
+        onkeyup="filtrarOrdenes()">
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Código</th><th>Paciente</th><th>Exámenes</th><th>Completados</th><th>Estado</th><th>Fecha</th><th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody id="tbodyOrdenes">
+        <tr><td colspan="7" style="text-align:center;color:var(--text-secondary);">Cargando...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div><!-- /.page-container -->
+  </main>
+</div><!-- /.layout -->
+
+<!-- Modal nueva orden -->
+<div class="modal-overlay" id="modalOrden">
+  <div class="modal">
+    <h3 style="margin:0 0 20px;">Nueva Orden de Laboratorio (F-27)</h3>
+    <div class="form-grid">
+      <div class="form-group" style="grid-column:1/-1;">
+        <label>ID Historia Clínica *</label>
+        <input type="number" id="ordenHceId" placeholder="ID de la HCE del paciente">
+      </div>
+      <div class="form-group" style="grid-column:1/-1;">
+        <label>ID Paciente *</label>
+        <input type="number" id="ordenPacienteId" placeholder="ID del paciente">
+      </div>
+      <div class="form-group" style="grid-column:1/-1;">
+        <label>Indicaciones</label>
+        <textarea id="ordenIndicaciones" rows="2" placeholder="Ej: Ayuno de 8 horas previo a la toma..."></textarea>
+      </div>
+    </div>
+    <div style="margin-top:14px;">
+      <div style="font-size:0.82rem;font-weight:600;color:var(--text-secondary);margin-bottom:8px;">EXÁMENES A SOLICITAR (LOINC)</div>
+      <div class="examenes-lista" id="examenesLista">
+        <div class="examen-row">
+          <input type="text" class="loinc-cod" placeholder="Código LOINC" >
+          <input type="text" class="loinc-nom" placeholder="Nombre del examen" >
+          <button class="btn-remove" onclick="this.closest('.examen-row').remove()">✕</button>
+        </div>
+      </div>
+      <button class="btn-add-examen" onclick="agregarFilaExamen()">+ Agregar examen</button>
+      <div style="margin-top:8px;">
+        <div style="font-size:0.78rem;color:var(--text-secondary);margin-bottom:4px;">Exámenes frecuentes:</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <button onclick="presetExamen('2345-7','Glucosa en ayunas')" class="preset-tag">Glucosa</button>
+          <button onclick="presetExamen('13457-7','HbA1c')" class="preset-tag">HbA1c</button>
+          <button onclick="presetExamen('2093-3','Creatinina sérica')" class="preset-tag">Creatinina</button>
+          <button onclick="presetExamen('2160-0','BUN')" class="preset-tag">BUN</button>
+          <button onclick="presetExamen('718-7','Hemoglobina')" class="preset-tag">Hemoglobina</button>
+          <button onclick="presetExamen('1751-7','Proteína C Reactiva')" class="preset-tag">PCR</button>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:20px;justify-content:flex-end;">
+      <button class="btn btn-outline" onclick="cerrarModal('modalOrden')">Cancelar</button>
+      <button class="btn btn-primary" onclick="crearOrden()">Crear Orden</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal ver detalle -->
+<div class="modal-overlay" id="modalDetalle">
+  <div class="modal" style="width:640px;">
+    <h3 style="margin:0 0 16px;">Detalle de Orden de Laboratorio</h3>
+    <div id="detalleContenido"></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:16px;">
+      <button class="btn btn-outline" onclick="cerrarModal('modalDetalle')">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/sighosp.js"></script>
+<script>
+if (!requireAuth(['MEDICO','ADMINISTRADOR','ADMINISTRATIVO'])) { /* redirige */ }
+
+renderUserBar();
+initSidebarToggle();
+hideLoader();
+
+(async () => {
+  try {
+    const data = await apiFetch('/dashboard/medico');
+    if (data.modulosMenu) buildSidebar(data.modulosMenu, '/laboratorio-medico.html');
+  } catch(e) {
+    const nav = document.getElementById('sidebar-nav');
+    if (nav) nav.innerHTML = '';
+  }
+})();
+
+const token = Auth.token();
+const user = Auth.user() || {};
+let todasOrdenes = [];
+
+async function cargarOrdenes() {
+  try {
+    const res = await fetch('/api/laboratorio/ordenes/mis-solicitudes', { headers: { Authorization: 'Bearer ' + token } });
+    todasOrdenes = await res.json();
+    renderOrdenes(todasOrdenes);
+    actualizarStats(todasOrdenes);
+  } catch(e) {
+    document.getElementById('tbodyOrdenes').innerHTML = '<tr><td colspan="7" style="color:red;text-align:center;">Error al cargar órdenes</td></tr>';
+  }
+}
+
+function renderOrdenes(lista) {
+  const tbody = document.getElementById('tbodyOrdenes');
+  if (!lista.length) { tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-secondary);">Sin órdenes registradas</td></tr>'; return; }
+  const estadoClass = { PENDIENTE:'badge-pendiente', EN_PROCESO:'badge-proceso', COMPLETADA:'badge-completada', CANCELADA:'badge-cancelada' };
+  tbody.innerHTML = lista.map(o => `
+    <tr>
+      <td style="font-family:monospace;font-size:0.8rem;">${o.codigoOrden || '–'}</td>
+      <td>${o.pacienteNombre}</td>
+      <td style="text-align:center;">${o.totalExamenes}</td>
+      <td style="text-align:center;">${o.completados} / ${o.totalExamenes}</td>
+      <td><span class="badge ${estadoClass[o.estado] || ''}">${o.estado}</span></td>
+      <td style="font-size:0.8rem;">${new Date(o.fechaSolicitud).toLocaleDateString('es-CO')}</td>
+      <td><button onclick="verDetalle(${o.id})" class="btn btn-outline btn-sm">Ver</button></td>
+    </tr>
+  `).join('');
+}
+
+function actualizarStats(lista) {
+  document.getElementById('totalOrdenes').textContent = lista.length;
+  document.getElementById('ordenesPendientes').textContent = lista.filter(o => o.estado === 'PENDIENTE').length;
+  document.getElementById('ordenesCompletadas').textContent = lista.filter(o => o.estado === 'COMPLETADA').length;
+  document.getElementById('ordenesEnProceso').textContent = lista.filter(o => o.estado === 'EN_PROCESO').length;
+}
+
+function filtrarOrdenes() {
+  const q = document.getElementById('buscarOrden').value.toLowerCase();
+  renderOrdenes(todasOrdenes.filter(o => o.pacienteNombre.toLowerCase().includes(q) || (o.codigoOrden || '').toLowerCase().includes(q)));
+}
+
+async function verDetalle(id) {
+  const res = await fetch('/api/laboratorio/ordenes/' + id, { headers: { Authorization: 'Bearer ' + token } });
+  const det = await res.json();
+  const estadoColor = { NORMAL:'#22c55e', ANORMAL:'#f59e0b', CRITICO:'#ef4444', PENDIENTE:'#6b7280' };
+  const html = `
+    <div style="background:var(--background);border-radius:8px;padding:12px;margin-bottom:12px;font-size:0.85rem;">
+      <b>Código:</b> ${det.codigoOrden || '–'} &nbsp;|&nbsp; <b>Estado:</b> ${det.estado} &nbsp;|&nbsp; <b>Fecha:</b> ${new Date(det.fechaSolicitud).toLocaleString('es-CO')}<br>
+      <b>Paciente:</b> ${det.pacienteNombre} &nbsp;|&nbsp; <b>Médico:</b> ${det.medicoNombre}<br>
+      ${det.indicaciones ? '<b>Indicaciones:</b> ' + det.indicaciones : ''}
+    </div>
+    <table style="width:100%;border-collapse:collapse;font-size:0.82rem;">
+      <thead><tr>
+        <th style="background:var(--background);padding:8px;text-align:left;">LOINC</th>
+        <th style="background:var(--background);padding:8px;text-align:left;">Examen</th>
+        <th style="background:var(--background);padding:8px;text-align:left;">Resultado</th>
+        <th style="background:var(--background);padding:8px;text-align:left;">Rango Ref.</th>
+        <th style="background:var(--background);padding:8px;text-align:left;">Estado</th>
+      </tr></thead>
+      <tbody>
+        ${det.resultados.map(r => `
+          <tr>
+            <td style="padding:8px;font-family:monospace;">${r.loincCodigo}</td>
+            <td style="padding:8px;">${r.nombreExamen}</td>
+            <td style="padding:8px;">${r.valorResultado ? r.valorResultado + ' ' + (r.unidadMedida || '') : '<i style="color:#6b7280;">Pendiente</i>'}</td>
+            <td style="padding:8px;font-size:0.78rem;color:var(--text-secondary);">${r.rangoReferencia || '–'}</td>
+            <td style="padding:8px;"><span style="color:${estadoColor[r.estadoResultado] || '#6b7280'};font-weight:700;">● ${r.estadoResultado}</span></td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>`;
+  document.getElementById('detalleContenido').innerHTML = html;
+  document.getElementById('modalDetalle').classList.add('active');
+}
+
+function abrirModalOrden() { document.getElementById('modalOrden').classList.add('active'); }
+function cerrarModal(id) { document.getElementById(id).classList.remove('active'); }
+
+function agregarFilaExamen() {
+  const div = document.createElement('div');
+  div.className = 'examen-row';
+  div.innerHTML = `
+    <input type="text" class="loinc-cod" placeholder="Código LOINC" >
+    <input type="text" class="loinc-nom" placeholder="Nombre del examen" >
+    <button class="btn-remove" onclick="this.closest('.examen-row').remove()">✕</button>`;
+  document.getElementById('examenesLista').appendChild(div);
+}
+
+function presetExamen(loinc, nombre) {
+  const rows = document.querySelectorAll('.examen-row');
+  for (const row of rows) {
+    const cod = row.querySelector('.loinc-cod');
+    if (!cod.value) { cod.value = loinc; row.querySelector('.loinc-nom').value = nombre; return; }
+  }
+  agregarFilaExamen();
+  setTimeout(() => presetExamen(loinc, nombre), 50);
+}
+
+async function crearOrden() {
+  const hceId = parseInt(document.getElementById('ordenHceId').value);
+  const pacienteId = parseInt(document.getElementById('ordenPacienteId').value);
+  const indicaciones = document.getElementById('ordenIndicaciones').value;
+  const examenes = [];
+  document.querySelectorAll('.examen-row').forEach(row => {
+    const c = row.querySelector('.loinc-cod').value.trim();
+    const n = row.querySelector('.loinc-nom').value.trim();
+    if (c && n) examenes.push({ loincCodigo: c, nombreExamen: n });
+  });
+  if (!hceId || !pacienteId) { showAlert('alert-page', 'Ingresa el ID de la HCE y del paciente'); return; }
+  if (!examenes.length) { showAlert('alert-page', 'Agrega al menos un examen'); return; }
+  try {
+    const res = await fetch('/api/laboratorio/ordenes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ historiaClinicaId: hceId, pacienteId, indicaciones, examenes })
+    });
+    if (!res.ok) { const e = await res.json(); throw new Error(e.mensaje || 'Error'); }
+    cerrarModal('modalOrden');
+    cargarOrdenes();
+    showAlert('alert-page', 'Orden creada exitosamente');
+  } catch(e) { showAlert('alert-page', 'Error: ' + e.message); }
+}
+
+cargarOrdenes();
+</script>
+</body>
+</html>

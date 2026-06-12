@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mis Citas – SIGHOSP</title>
+  <link rel="stylesheet" href="/css/sighosp.css">
+  <style>
+    .filtros{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;}
+    .filtro-btn{padding:6px 14px;border-radius:20px;border:1.5px solid #e2e8f0;background:#fff;font-size:.82rem;font-weight:600;cursor:pointer;color:#475569;transition:all .15s;}
+    .filtro-btn.active{background:#1a6fbf;color:#fff;border-color:#1a6fbf;}
+    .cita-card{background:#fff;border-radius:10px;border:1px solid #e2e8f0;padding:16px 18px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.06);transition:box-shadow .15s;}
+    .cita-card:hover{box-shadow:0 3px 12px rgba(0,0,0,.10);}
+    .cita-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;}
+    .cita-fecha{font-size:1rem;font-weight:800;color:#1a6fbf;}
+    .cita-hora{font-size:.82rem;color:#475569;margin-top:1px;}
+    .cita-medico{font-size:.875rem;font-weight:600;margin-bottom:3px;}
+    .cita-especialidad{font-size:.78rem;color:#94a3b8;}
+    .cita-motivo{font-size:.82rem;color:#475569;margin-top:6px;padding-top:8px;border-top:1px solid #f1f5f9;}
+    .cita-acciones{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;}
+    .btn-sm{padding:5px 12px;font-size:.78rem;border-radius:6px;border:none;cursor:pointer;font-weight:600;transition:background .15s;}
+    .btn-cancelar{background:#fdecea;color:#c0392b;}
+    .btn-cancelar:hover{background:#c0392b;color:#fff;}
+    .btn-reagendar{background:#e8f1fb;color:#1a6fbf;}
+    .btn-reagendar:hover{background:#1a6fbf;color:#fff;}
+    .btn-detalle{background:#f1f5f9;color:#475569;}
+    .btn-detalle:hover{background:#475569;color:#fff;}
+    .empty-state{text-align:center;padding:40px 20px;color:#94a3b8;}
+    .empty-state .icon{font-size:3rem;margin-bottom:12px;}
+    /* Modal */
+    .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;display:none;align-items:center;justify-content:center;}
+    .modal-overlay.show{display:flex;}
+    .modal{background:#fff;border-radius:14px;padding:28px;width:100%;max-width:440px;box-shadow:0 20px 60px rgba(0,0,0,.2);}
+    .modal-title{font-size:1.05rem;font-weight:800;margin-bottom:16px;}
+  </style>
+</head>
+<body>
+<div id="page-loader"><div class="spinner"></div><p>Cargando…</p></div>
+<div id="overlay" class="overlay"></div>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header"><div class="logo">SIGH<span>OSP</span></div><div class="app-sub">ClinicalCare S.A.S.</div></div>
+    <div class="sidebar-nav" id="sidebar-nav"></div>
+    <div class="sidebar-footer">
+      <div class="user-info"><div class="avatar" id="user-avatar">--</div><div><div class="user-name" id="user-name"></div><div class="user-role" id="user-role"></div></div></div>
+      <button class="btn-logout" onclick="Auth.logout()">🚪 Cerrar Sesión</button>
+    </div>
+  </aside>
+
+  <header class="topbar">
+    <button class="btn-menu" id="btn-menu">☰</button>
+    <div class="topbar-title">📋 Mis Citas</div>
+    <div class="topbar-right">
+      <a href="/agendar-cita.html" class="btn btn-primary" style="padding:6px 14px;font-size:.82rem;">+ Nueva cita</a>
+      <div class="avatar" id="topbar-avatar" style="width:32px;height:32px;font-size:.8rem;"></div>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <div id="alert-main" class="alert"></div>
+
+    <!-- Stats -->
+    <div class="stats-row" style="margin-bottom:20px;">
+      <div class="stat-card"><div class="stat-icon" style="background:#e8f1fb;">📅</div><div class="stat-value" id="stat-total">-</div><div class="stat-label">Total citas</div></div>
+      <div class="stat-card"><div class="stat-icon" style="background:#eafaf1;">✅</div><div class="stat-value" id="stat-conf">-</div><div class="stat-label">Confirmadas</div></div>
+      <div class="stat-card"><div class="stat-icon" style="background:#fef9e7;">⏳</div><div class="stat-value" id="stat-pend">-</div><div class="stat-label">Pendientes</div></div>
+      <div class="stat-card"><div class="stat-icon" style="background:#fdecea;">❌</div><div class="stat-value" id="stat-canc">-</div><div class="stat-label">Canceladas</div></div>
+    </div>
+
+    <!-- Filtros (F-10) -->
+    <div class="filtros">
+      <button class="filtro-btn active" data-filtro="TODAS" onclick="filtrar(this)">Todas</button>
+      <button class="filtro-btn" data-filtro="CONFIRMADA" onclick="filtrar(this)">Confirmadas</button>
+      <button class="filtro-btn" data-filtro="PENDIENTE" onclick="filtrar(this)">Pendientes</button>
+      <button class="filtro-btn" data-filtro="COMPLETADA" onclick="filtrar(this)">Completadas</button>
+      <button class="filtro-btn" data-filtro="CANCELADA" onclick="filtrar(this)">Canceladas</button>
+    </div>
+
+    <div id="lista-citas"><div class="spinner"></div></div>
+  </main>
+</div>
+
+<!-- Modal cancelar (F-11) -->
+<div class="modal-overlay" id="modal-cancelar">
+  <div class="modal">
+    <div class="modal-title">❌ Cancelar cita</div>
+    <p style="color:#475569;font-size:.875rem;margin-bottom:14px;">¿Estás seguro de que deseas cancelar esta cita? Esta acción no se puede deshacer.</p>
+    <div class="form-group">
+      <label>Motivo de cancelación *</label>
+      <input type="text" id="motivo-cancelacion" placeholder="Ej: No puedo asistir por trabajo">
+      <span class="field-error" id="err-motivo-canc"></span>
+    </div>
+    <div id="alert-canc" class="alert"></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;">
+      <button class="btn btn-secondary" onclick="cerrarModalCancelar()">Volver</button>
+      <button class="btn btn-danger" id="btn-confirmar-cancelar" onclick="confirmarCancelacion()">Cancelar cita</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal reagendar (F-11) -->
+<div class="modal-overlay" id="modal-reagendar">
+  <div class="modal">
+    <div class="modal-title">🔄 Reagendar cita</div>
+    <p style="color:#475569;font-size:.875rem;margin-bottom:14px;" id="txt-reagendar-info"></p>
+    <div class="form-group">
+      <label>Nueva fecha *</label>
+      <input type="date" id="nueva-fecha">
+      <span class="field-error" id="err-nueva-fecha"></span>
+    </div>
+    <div class="form-group">
+      <label>Nueva hora *</label>
+      <select id="nueva-hora"><option value="">Selecciona una fecha primero</option></select>
+      <span class="field-error" id="err-nueva-hora"></span>
+    </div>
+    <div id="alert-reagendar" class="alert"></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;">
+      <button class="btn btn-secondary" onclick="cerrarModalReagendar()">Volver</button>
+      <button class="btn btn-primary" id="btn-confirmar-reagendar" onclick="confirmarReagendamiento()">Confirmar reagendamiento</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/sighosp.js"></script>
+<script>
+if (!requireAuth(['PACIENTE'])) {}
+renderUserBar(); initSidebarToggle(); hideLoader();
+
+(async () => {
+    try {
+      const _d = await apiFetch('/dashboard/paciente');
+      if (_d.modulosMenu) buildSidebar(_d.modulosMenu, '/mis-citas.html');
+    } catch(e) {
+      const _n = document.getElementById('sidebar-nav');
+      if (_n) _n.innerHTML = '';
+    }
+  })();
+
+let todasCitas = [];
+let citaActualId = null;
+let medicoActualId = null;
+
+const estadoBadge = {
+  CONFIRMADA:'badge-success', PENDIENTE:'badge-warning',
+  COMPLETADA:'badge-info', CANCELADA:'badge-danger',
+  EN_ATENCION:'badge-info', NO_ASISTIO:'badge-gray'
+};
+const estadoLabel = {
+  CONFIRMADA:'Confirmada', PENDIENTE:'Pendiente', COMPLETADA:'Completada',
+  CANCELADA:'Cancelada', EN_ATENCION:'En atención', NO_ASISTIO:'No asistió'
+};
+const modalidadIcon = { PRESENCIAL:'🏥', TELEMEDICINA:'🎥' };
+
+async function cargarCitas() {
+  try {
+    todasCitas = await apiFetch('/citas/mis-citas');
+    actualizarStats();
+    renderCitas(todasCitas);
+  } catch(e) {
+    showAlert('alert-main', 'Error al cargar las citas. Intenta recargar.', 'error');
+    document.getElementById('lista-citas').innerHTML = '';
+  }
+}
+
+function actualizarStats() {
+  document.getElementById('stat-total').textContent = todasCitas.length;
+  document.getElementById('stat-conf').textContent  = todasCitas.filter(c => c.estado === 'CONFIRMADA').length;
+  document.getElementById('stat-pend').textContent  = todasCitas.filter(c => c.estado === 'PENDIENTE').length;
+  document.getElementById('stat-canc').textContent  = todasCitas.filter(c => c.estado === 'CANCELADA').length;
+}
+
+function renderCitas(citas) {
+  const cont = document.getElementById('lista-citas');
+  if (!citas.length) {
+    cont.innerHTML = `<div class="empty-state"><div class="icon">📅</div><p>No tienes citas en esta categoría.</p><a href="/agendar-cita.html" class="btn btn-primary" style="margin-top:12px;">Agendar mi primera cita</a></div>`;
+    return;
+  }
+  const esFutura = c => new Date(c.fechaCita + 'T' + c.horaInicio) >= new Date();
+  const puedeAccion = c => ['CONFIRMADA','PENDIENTE'].includes(c.estado) && esFutura(c);
+
+  cont.innerHTML = citas.map(c => {
+    const fecha = new Date(c.fechaCita + 'T12:00:00');
+    const fechaLabel = fecha.toLocaleDateString('es-CO',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
+    return `
+    <div class="cita-card">
+      <div class="cita-header">
+        <div>
+          <div class="cita-fecha">${fechaLabel}</div>
+          <div class="cita-hora">🕐 ${c.horaInicio} – ${c.horaFin} &nbsp;|&nbsp; ${modalidadIcon[c.modalidad]} ${c.modalidad}</div>
+        </div>
+        <div style="text-align:right;">
+          <span class="badge ${estadoBadge[c.estado]||'badge-gray'}">${estadoLabel[c.estado]||c.estado}</span>
+          ${c.prioridad==='URGENTE'?'<br><span class="badge badge-danger" style="margin-top:4px;">⚡ URGENTE</span>':''}
+        </div>
+      </div>
+      <div class="cita-medico">${c.nombreMedico}</div>
+      <div class="cita-especialidad">${c.especialidadMedico||''}</div>
+      <div class="cita-motivo">📋 ${c.motivoConsulta}</div>
+      <div class="cita-acciones">
+        <button class="btn-sm btn-detalle" onclick="verDetalle(${c.id})">Ver detalle</button>
+        ${puedeAccion(c) ? `
+          <button class="btn-sm btn-reagendar" onclick="abrirModalReagendar(${c.id}, ${c.nombreMedico ? `'${c.nombreMedico}'`:null}, ${c.nombreMedico ? c.id : 0})">🔄 Reagendar</button>
+          <button class="btn-sm btn-cancelar" onclick="abrirModalCancelar(${c.id})">❌ Cancelar</button>
+        ` : ''}
+        ${c.codigoConfirmacion ? `<span style="font-size:.72rem;color:#94a3b8;margin-left:auto;align-self:center;">Cód: ${c.codigoConfirmacion}</span>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function filtrar(btn) {
+  document.querySelectorAll('.filtro-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const f = btn.dataset.filtro;
+  renderCitas(f === 'TODAS' ? todasCitas : todasCitas.filter(c => c.estado === f));
+}
+
+// ---- Ver detalle ----
+function verDetalle(id) { window.location.href = '/detalle-cita.html?id=' + id; }
+
+// ---- Modal cancelar (F-11) ----
+function abrirModalCancelar(id) {
+  citaActualId = id;
+  document.getElementById('motivo-cancelacion').value = '';
+  hideAlert('alert-canc');
+  document.getElementById('modal-cancelar').classList.add('show');
+}
+function cerrarModalCancelar() { document.getElementById('modal-cancelar').classList.remove('show'); }
+
+async function confirmarCancelacion() {
+  const motivo = document.getElementById('motivo-cancelacion').value.trim();
+  if (!motivo) { showFieldError('motivo-canc', 'El motivo es obligatorio.'); return; }
+  setLoading('btn-confirmar-cancelar', true, '⏳ Cancelando…');
+  try {
+    await apiFetch(`/citas/${citaActualId}/cancelar`, {
+      method: 'PUT', body: JSON.stringify({motivoCancelacion: motivo})
+    });
+    cerrarModalCancelar();
+    showAlert('alert-main', '✅ Cita cancelada exitosamente.', 'success');
+    cargarCitas();
+  } catch(e) {
+    showAlert('alert-canc', e.mensaje || 'Error al cancelar la cita.', 'error');
+  } finally {
+    setLoading('btn-confirmar-cancelar', false, 'Cancelar cita');
+  }
+}
+
+// ---- Modal reagendar (F-11) ----
+function abrirModalReagendar(citaId, nombreMedico, medicoId) {
+  citaActualId = citaId;
+  medicoActualId = medicoId;
+  document.getElementById('txt-reagendar-info').textContent = `Reagendar cita con ${nombreMedico}`;
+  document.getElementById('nueva-fecha').value = '';
+  document.getElementById('nueva-hora').innerHTML = '<option value="">Selecciona una fecha primero</option>';
+  hideAlert('alert-reagendar');
+  // Mínimo fecha mañana
+  const manana = new Date(); manana.setDate(manana.getDate()+1);
+  document.getElementById('nueva-fecha').min = manana.toISOString().split('T')[0];
+  document.getElementById('modal-reagendar').classList.add('show');
+}
+function cerrarModalReagendar() { document.getElementById('modal-reagendar').classList.remove('show'); }
+
+document.getElementById('nueva-fecha').addEventListener('change', async function() {
+  const fecha = this.value;
+  const sel = document.getElementById('nueva-hora');
+  sel.innerHTML = '<option>Cargando horarios…</option>';
+  if (!fecha || !medicoActualId) return;
+  try {
+    const slots = await apiPublic(`/citas/slots?medicoId=${medicoActualId}&fecha=${fecha}`);
+    const disponibles = slots.filter(s => s.disponible);
+    if (!disponibles.length) {
+      sel.innerHTML = '<option value="">No hay horarios disponibles</option>';
+      return;
+    }
+    sel.innerHTML = '<option value="">— Selecciona una hora —</option>' +
+      disponibles.map(s => `<option value="${s.horaInicio}">${s.horaInicio} – ${s.horaFin}</option>`).join('');
+  } catch(e) {
+    sel.innerHTML = '<option value="">Error cargando horarios</option>';
+  }
+});
+
+async function confirmarReagendamiento() {
+  const fecha = document.getElementById('nueva-fecha').value;
+  const hora  = document.getElementById('nueva-hora').value;
+  if (!fecha) { showFieldError('nueva-fecha', 'Selecciona una fecha.'); return; }
+  if (!hora)  { showFieldError('nueva-hora',  'Selecciona una hora.');  return; }
+  setLoading('btn-confirmar-reagendar', true, '⏳ Reagendando…');
+  try {
+    await apiFetch(`/citas/${citaActualId}/reagendar`, {
+      method: 'PUT', body: JSON.stringify({nuevaFecha: fecha, nuevaHora: hora})
+    });
+    cerrarModalReagendar();
+    showAlert('alert-main', '✅ Cita reagendada exitosamente.', 'success');
+    cargarCitas();
+  } catch(e) {
+    showAlert('alert-reagendar', e.mensaje || 'Error al reagendar.', 'error');
+  } finally {
+    setLoading('btn-confirmar-reagendar', false, 'Confirmar reagendamiento');
+  }
+}
+
+cargarCitas();
+</script>
+</body>
+</html>

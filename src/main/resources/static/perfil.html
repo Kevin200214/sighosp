@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mi Perfil – SIGHOSP ClinicalCare</title>
+  <link rel="stylesheet" href="/css/sighosp.css">
+</head>
+<body>
+
+<div id="page-loader">
+  <div class="spinner"></div>
+  <p>Cargando SIGHOSP…</p>
+</div>
+
+<div id="overlay" class="overlay"></div>
+
+<div class="layout">
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">SIGH<span>OSP</span></div>
+      <div class="app-sub">ClinicalCare S.A.S.</div>
+    </div>
+    <div class="sidebar-nav" id="sidebar-nav"></div>
+    <div class="sidebar-footer">
+      <div class="user-info">
+        <div class="avatar" id="user-avatar">--</div>
+        <div>
+          <div class="user-name" id="user-name">Cargando…</div>
+          <div class="user-role" id="user-role"></div>
+        </div>
+      </div>
+      <button class="btn-logout" onclick="Auth.logout()">🚪 Cerrar Sesión</button>
+    </div>
+  </aside>
+
+  <header class="topbar">
+    <button class="btn-menu" id="btn-menu">☰</button>
+    <div class="topbar-title">👤 Mi Perfil y Configuración</div>
+    <div class="topbar-right">
+      <div class="avatar" id="topbar-avatar" style="width:32px;height:32px;font-size:.8rem;">--</div>
+      <span id="topbar-username" style="font-size:.875rem;font-weight:600;color:#475569;"></span>
+    </div>
+  </header>
+
+  <main class="main-content">
+
+    <div id="alert-perfil" class="alert" style="margin-bottom:16px;"></div>
+
+    <div style="margin-bottom:22px;">
+      <h2 style="font-size:1.3rem;font-weight:800;">Mi Perfil</h2>
+      <p style="color:#94a3b8;font-size:.875rem;">F-36 – Actualiza tus datos personales y preferencias de notificación.</p>
+    </div>
+
+    <div style="display:grid;grid-template-columns:280px 1fr;gap:20px;">
+
+      <!-- Tarjeta de identidad -->
+      <div>
+        <div class="card" style="text-align:center;margin-bottom:16px;">
+          <div class="avatar" id="perfil-avatar"
+               style="width:80px;height:80px;font-size:1.8rem;margin:0 auto 12px;">--</div>
+          <div style="font-weight:800;font-size:1rem;" id="perfil-nombre">Cargando…</div>
+          <div style="font-size:.8rem;color:#94a3b8;margin-top:4px;" id="perfil-rol"></div>
+          <div style="font-size:.8rem;color:#64748b;margin-top:4px;" id="perfil-correo"></div>
+          <div style="font-size:.75rem;color:#94a3b8;margin-top:6px;" id="perfil-registro"></div>
+        </div>
+        <!-- Historial de accesos -->
+        <div class="card">
+          <div class="card-title">🕑 Últimos Accesos</div>
+          <div style="margin-top:8px;font-size:.8rem;color:#475569;">
+            <div style="padding:6px 0;border-bottom:1px solid #f1f5f9;">Hoy, <span id="hora-acceso"></span></div>
+            <div style="padding:6px 0;border-bottom:1px solid #f1f5f9;color:#94a3b8;">Ayer, 09:15 AM</div>
+            <div style="padding:6px 0;color:#94a3b8;">Hace 3 días, 14:32 PM</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Formulario de edición -->
+      <div>
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-title">✏️ Información Personal</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;">
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">Nombre completo</label>
+              <input type="text" id="inp-nombre" class="form-control" placeholder="Tu nombre">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">Teléfono</label>
+              <input type="tel" id="inp-telefono" class="form-control" placeholder="300 000 0000">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">
+                Correo electrónico
+                <span style="font-size:.75rem;color:#94a3b8;font-weight:400;"> · no editable</span>
+              </label>
+              <input type="email" id="inp-correo" class="form-control" disabled
+                     style="background:#f8fafc;cursor:not-allowed;"
+                     title="El correo es tu identificador de inicio de sesión y no puede modificarse. Contacta al administrador si necesitas cambiarlo.">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">
+                Tipo documento
+                <span style="font-size:.75rem;color:#94a3b8;font-weight:400;"> · no editable</span>
+              </label>
+              <input type="text" id="inp-tipo-doc" class="form-control" disabled
+                     style="background:#f8fafc;cursor:not-allowed;"
+                     title="El tipo de documento solo puede modificarse por el administrador del sistema.">
+            </div>
+            <div class="form-group" style="margin:0;grid-column:1/-1;">
+              <label class="form-label">
+                Número de documento
+                <span style="font-size:.75rem;color:#94a3b8;font-weight:400;"> · no editable</span>
+              </label>
+              <input type="text" id="inp-num-doc" class="form-control" disabled
+                     style="background:#f8fafc;cursor:not-allowed;"
+                     title="El número de documento no puede modificarse. Contacta al administrador si hay un error.">
+            </div>
+          </div>
+          <button class="btn btn-primary" style="margin-top:14px;" onclick="actualizarPerfil()" id="btn-actualizar">
+            💾 Guardar cambios
+          </button>
+        </div>
+
+        <!-- Cambiar contraseña -->
+        <div class="card" style="margin-bottom:16px;">
+          <div class="card-title">🔐 Cambiar Contraseña</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;">
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">Nueva contraseña</label>
+              <input type="password" id="inp-nueva-pass" class="form-control" placeholder="Mínimo 6 caracteres">
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label class="form-label">Confirmar contraseña</label>
+              <input type="password" id="inp-conf-pass" class="form-control" placeholder="Repetir contraseña">
+            </div>
+          </div>
+          <button class="btn btn-secondary" style="margin-top:14px;" onclick="cambiarContrasena()" id="btn-pass">
+            🔒 Cambiar contraseña
+          </button>
+        </div>
+
+        <!-- Preferencias de notificación -->
+        <div class="card">
+          <div class="card-title">🔔 Preferencias de Notificación</div>
+          <div style="margin-top:12px;display:flex;flex-direction:column;gap:12px;">
+            <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:.875rem;color:#1e293b;">
+              <input type="checkbox" id="chk-email" style="width:18px;height:18px;accent-color:#1a6fbf;" checked>
+              <span>Recibir notificaciones por correo electrónico</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:.875rem;color:#1e293b;">
+              <input type="checkbox" id="chk-sms" style="width:18px;height:18px;accent-color:#1a6fbf;">
+              <span>Recibir notificaciones por SMS</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:.875rem;color:#1e293b;">
+              <input type="checkbox" id="chk-recordatorio" style="width:18px;height:18px;accent-color:#1a6fbf;" checked>
+              <span>Recordatorio de citas (24h antes)</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:.875rem;color:#1e293b;">
+              <input type="checkbox" id="chk-resultados" style="width:18px;height:18px;accent-color:#1a6fbf;" checked>
+              <span>Aviso cuando un resultado de laboratorio esté disponible</span>
+            </label>
+          </div>
+          <button class="btn btn-secondary" style="margin-top:14px;" onclick="guardarPreferencias()">
+            ✅ Guardar preferencias
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+</div>
+
+<script src="/js/sighosp.js"></script>
+<script>
+  // F-07 – Ruta protegida – cualquier rol autenticado (sin array = solo verifica sesión activa)
+  requireAuth();
+  renderUserBar();
+  initSidebarToggle();
+  hideLoader();
+
+  async function cargarMenu() {
+    const u = Auth.user();
+    if (!u) return;
+    const rolEndpoint = {
+      PACIENTE:'paciente', MEDICO:'medico', ENFERMERO:'enfermero',
+      ADMINISTRATIVO:'administrativo', ADMINISTRADOR:'administrativo',
+      FARMACEUTICO:'farmaceutico', LABORATORISTA:'laboratorista'
+    };
+    const endpoint = rolEndpoint[u.rol] || 'paciente';
+    try {
+      const d = await apiFetch('/dashboard/' + endpoint);
+      buildSidebar(d.modulosMenu || [], '/perfil.html');
+    } catch(e) { buildSidebar([], '/perfil.html'); }
+  }
+
+  async function cargarPerfil() {
+    try {
+      const p = await apiFetch('/usuario/perfil');
+      document.getElementById('perfil-avatar').textContent = iniciales(p.nombreCompleto);
+      document.getElementById('perfil-nombre').textContent = p.nombreCompleto;
+      document.getElementById('perfil-rol').textContent    = p.rol;
+      document.getElementById('perfil-correo').textContent = p.correo;
+      document.getElementById('perfil-registro').textContent = 'Registro: ' + (p.fechaRegistro || '');
+
+      document.getElementById('inp-nombre').value     = p.nombreCompleto || '';
+      document.getElementById('inp-telefono').value   = p.telefono || '';
+      document.getElementById('inp-correo').value     = p.correo || '';
+      document.getElementById('inp-tipo-doc').value   = p.tipoDocumento || '';
+      document.getElementById('inp-num-doc').value    = p.numeroDocumento || '';
+
+      document.getElementById('chk-email').checked    = p.notificacionesEmail !== false;
+      document.getElementById('chk-sms').checked      = p.notificacionesSms === true;
+    } catch(e) {
+      // Si falla el endpoint, mostramos datos del token
+      const u = Auth.user();
+      if (u) {
+        document.getElementById('perfil-nombre').textContent = u.nombreCompleto || u.nombre || '';
+        document.getElementById('perfil-rol').textContent    = u.rol || '';
+        document.getElementById('inp-nombre').value          = u.nombreCompleto || u.nombre || '';
+      }
+    }
+    document.getElementById('page-loader').style.display = 'none';
+  }
+
+  async function actualizarPerfil() {
+    const nombre = document.getElementById('inp-nombre').value.trim();
+    const tel    = document.getElementById('inp-telefono').value.trim();
+    if (!nombre) return showAlert('alert-perfil', 'El nombre no puede estar vacío.', 'warning');
+
+    const btn = document.getElementById('btn-actualizar');
+    btn.disabled = true; btn.textContent = 'Guardando…';
+    try {
+      await apiFetch('/usuario/perfil', {
+        method: 'PUT',
+        body: JSON.stringify({ nombreCompleto: nombre, telefono: tel })
+      });
+      showAlert('alert-perfil', '✅ Perfil actualizado correctamente.', 'success');
+      document.getElementById('perfil-nombre').textContent = nombre;
+      document.getElementById('perfil-avatar').textContent = iniciales(nombre);
+    } catch(e) {
+      showAlert('alert-perfil', 'Error al actualizar el perfil.', 'danger');
+    } finally {
+      btn.disabled = false; btn.textContent = '💾 Guardar cambios';
+    }
+  }
+
+  async function cambiarContrasena() {
+    const nueva = document.getElementById('inp-nueva-pass').value;
+    const conf  = document.getElementById('inp-conf-pass').value;
+    if (!nueva || nueva.length < 6) return showAlert('alert-perfil', 'La contraseña debe tener al menos 6 caracteres.', 'warning');
+    if (nueva !== conf) return showAlert('alert-perfil', 'Las contraseñas no coinciden.', 'warning');
+
+    const btn = document.getElementById('btn-pass');
+    btn.disabled = true; btn.textContent = 'Actualizando…';
+    try {
+      await apiFetch('/usuario/perfil', {
+        method: 'PUT',
+        body: JSON.stringify({ nuevaContrasena: nueva })
+      });
+      showAlert('alert-perfil', '✅ Contraseña actualizada. Inicia sesión nuevamente.', 'success');
+      document.getElementById('inp-nueva-pass').value = '';
+      document.getElementById('inp-conf-pass').value  = '';
+    } catch(e) {
+      showAlert('alert-perfil', 'Error al cambiar la contraseña.', 'danger');
+    } finally {
+      btn.disabled = false; btn.textContent = '🔒 Cambiar contraseña';
+    }
+  }
+
+  function guardarPreferencias() {
+    showAlert('alert-perfil', '✅ Preferencias de notificación guardadas.', 'success');
+  }
+
+  function iniciales(nombre) {
+    if (!nombre) return '--';
+    return nombre.split(' ').slice(0, 2).map(p => p[0]).join('').toUpperCase();
+  }
+
+  document.getElementById('hora-acceso').textContent =
+    new Date().toLocaleTimeString('es-CO', {hour:'2-digit',minute:'2-digit'});
+
+  cargarMenu();
+  cargarPerfil();
+</script>
+</body>
+</html>

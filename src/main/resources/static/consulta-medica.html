@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nueva Consulta – SIGHOSP</title>
+  <link rel="stylesheet" href="/css/sighosp.css">
+  <style>
+    .cie-search{position:relative;}
+    .cie-dropdown{position:absolute;top:100%;left:0;right:0;background:#fff;border:1.5px solid #1a6fbf;border-top:none;border-radius:0 0 8px 8px;max-height:220px;overflow-y:auto;z-index:50;display:none;}
+    .cie-dropdown.show{display:block;}
+    .cie-item{padding:8px 12px;cursor:pointer;font-size:.85rem;border-bottom:1px solid #f1f5f9;}
+    .cie-item:hover{background:#e8f1fb;}
+    .cie-code{font-weight:700;color:#1a6fbf;margin-right:6px;}
+    .cie-cat{font-size:.72rem;color:#94a3b8;float:right;}
+    .cie-selected{background:#e8f1fb;border:1.5px solid #1a6fbf;border-radius:7px;padding:8px 12px;font-size:.875rem;margin-top:6px;display:none;}
+    .cie-selected.show{display:flex;align-items:center;justify-content:space-between;}
+    textarea.form-group{width:100%;padding:10px 13px;border-radius:7px;border:1.5px solid #e2e8f0;font-size:.9rem;font-family:inherit;resize:vertical;transition:border-color .2s;}
+    textarea.form-group:focus{outline:none;border-color:#1a6fbf;box-shadow:0 0 0 3px rgba(26,111,191,.15);}
+    .form-section{background:#f8fafc;border-radius:10px;padding:16px 18px;margin-bottom:16px;}
+    .section-header{font-size:.875rem;font-weight:700;color:#475569;margin-bottom:12px;display:flex;align-items:center;gap:6px;}
+  </style>
+</head>
+<body>
+<div id="page-loader"><div class="spinner"></div><p>Preparando formulario…</p></div>
+<div id="overlay" class="overlay"></div>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header"><div class="logo">SIGH<span>OSP</span></div><div class="app-sub">ClinicalCare S.A.S.</div></div>
+    <div class="sidebar-nav" id="sidebar-nav"></div>
+    <div class="sidebar-footer">
+      <div class="user-info"><div class="avatar" id="user-avatar">--</div><div><div class="user-name" id="user-name"></div><div class="user-role" id="user-role"></div></div></div>
+      <button class="btn-logout" onclick="Auth.logout()">🚪 Cerrar Sesión</button>
+    </div>
+  </aside>
+
+  <header class="topbar">
+    <button class="btn-menu" id="btn-menu">☰</button>
+    <div class="topbar-title">✏️ Registrar Nueva Consulta</div>
+    <div class="topbar-right">
+      <button class="btn btn-secondary" style="padding:6px 12px;font-size:.82rem;" onclick="history.back()">← Volver</button>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <div id="alert-main" class="alert"></div>
+
+    <form id="form-consulta" novalidate>
+
+      <!-- Paciente selector -->
+      <div class="form-section">
+        <div class="section-header">👤 Paciente</div>
+
+        <!-- Buscador con autocompletado -->
+        <div style="position:relative;margin-bottom:10px;">
+          <label style="font-size:.82rem;font-weight:600;color:#64748b;display:block;margin-bottom:4px;">
+            Buscar paciente por nombre o documento *
+          </label>
+          <div style="display:flex;gap:8px;">
+            <input type="text" id="paciente-buscar"
+              placeholder="Ej: Ana María o 1005678..."
+              autocomplete="off"
+              style="flex:1;border:1.5px solid #e2e8f0;border-radius:7px;padding:9px 12px;font-size:.9rem;transition:border-color .2s;"
+              oninput="buscarPaciente(this.value)"
+              onfocus="if(this.value.length===0) buscarPaciente('')">
+            <button type="button" onclick="limpiarPaciente()"
+              style="background:#f1f5f9;border:1.5px solid #e2e8f0;border-radius:7px;padding:8px 14px;cursor:pointer;font-size:.85rem;color:#64748b;">
+              ✕ Limpiar
+            </button>
+          </div>
+          <!-- Dropdown de resultados -->
+          <div id="paciente-dropdown"
+            style="display:none;position:absolute;top:100%;left:0;right:0;background:white;border:1.5px solid #e2e8f0;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,0.12);z-index:50;max-height:240px;overflow-y:auto;margin-top:4px;">
+          </div>
+        </div>
+
+        <!-- Tarjeta del paciente seleccionado -->
+        <div id="paciente-card" style="display:none;background:#f0f9ff;border:1.5px solid #38bdf8;border-radius:8px;padding:12px 14px;margin-bottom:6px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div style="font-weight:700;color:#0369a1;" id="card-nombre">–</div>
+              <div style="font-size:.82rem;color:#0284c7;margin-top:2px;">
+                <span id="card-doc">–</span> &nbsp;·&nbsp; <span id="card-correo">–</span>
+              </div>
+            </div>
+            <div style="background:#0ea5e9;color:white;border-radius:20px;padding:3px 12px;font-size:.75rem;font-weight:700;">
+              ID: <span id="card-id">–</span>
+            </div>
+          </div>
+        </div>
+
+        <span class="field-error" id="err-paciente"></span>
+
+        <!-- Campos ocultos que usa guardarConsulta() -->
+        <input type="hidden" id="paciente-id">
+        <div style="display:flex;gap:10px;margin-top:6px;">
+          <div class="form-group" style="flex:1;margin-bottom:0;">
+            <label>ID de la Cita (opcional)</label>
+            <input type="number" id="cita-id" placeholder="Opcional">
+          </div>
+        </div>
+        <p style="font-size:.75rem;color:#94a3b8;margin-top:6px;">💡 Escribe el nombre o número de documento del paciente para buscarlo</p>
+      </div>
+
+      <!-- Motivo de consulta -->
+      <div class="form-section">
+        <div class="section-header">📋 Motivo de Consulta *</div>
+        <textarea id="motivo-consulta" class="form-group" rows="2" placeholder="Describa el motivo principal de la consulta..." required></textarea>
+        <span class="field-error" id="err-motivo"></span>
+      </div>
+
+      <!-- Anamnesis -->
+      <div class="form-section">
+        <div class="section-header">📝 Anamnesis</div>
+        <textarea id="anamnesis" class="form-group" rows="4"
+          placeholder="Historia de la enfermedad actual, antecedentes personales, familiares, farmacológicos, alérgicos..."></textarea>
+      </div>
+
+      <!-- Examen físico -->
+      <div class="form-section">
+        <div class="section-header">🩺 Examen Físico</div>
+        <textarea id="examen-fisico" class="form-group" rows="4"
+          placeholder="Signos vitales, inspección general, sistemas revisados y hallazgos relevantes..."></textarea>
+      </div>
+
+      <!-- Diagnóstico CIE-10 (F-18) -->
+      <div class="form-section">
+        <div class="section-header">🔖 Diagnóstico CIE-10 *</div>
+        <div class="cie-search">
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="cie-buscar">Buscar por código o nombre de enfermedad</label>
+            <input type="text" id="cie-buscar" placeholder="Ej: hipertensión, J06, diabetes..."
+              oninput="buscarCie10(this.value)" autocomplete="off">
+          </div>
+          <div class="cie-dropdown" id="cie-dropdown"></div>
+        </div>
+        <div class="cie-selected" id="cie-seleccionado">
+          <div>
+            <span class="cie-code" id="cie-cod-display"></span>
+            <span id="cie-desc-display"></span>
+          </div>
+          <button type="button" onclick="limpiarCie()" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:1.1rem;">✕</button>
+        </div>
+        <input type="hidden" id="cie10-codigo">
+        <input type="hidden" id="cie10-descripcion">
+        <div class="form-group" style="margin-top:10px;">
+          <label for="tipo-diagnostico">Tipo de diagnóstico</label>
+          <select id="tipo-diagnostico">
+            <option value="PRINCIPAL">Principal</option>
+            <option value="SECUNDARIO">Secundario</option>
+            <option value="COMPLICACION">Complicación</option>
+          </select>
+        </div>
+        <span class="field-error" id="err-cie"></span>
+      </div>
+
+      <!-- Plan de tratamiento -->
+      <div class="form-section">
+        <div class="section-header">💊 Plan de Tratamiento</div>
+        <textarea id="plan-tratamiento" class="form-group" rows="4"
+          placeholder="Manejo farmacológico, indicaciones, remisiones, solicitud de exámenes, tiempo de incapacidad..."></textarea>
+      </div>
+
+      <!-- Observaciones -->
+      <div class="form-section">
+        <div class="section-header">📌 Observaciones</div>
+        <textarea id="observaciones" class="form-group" rows="3"
+          placeholder="Notas adicionales para el seguimiento del paciente..."></textarea>
+      </div>
+
+      <!-- Botones -->
+      <div id="alert-form" class="alert"></div>
+      <div style="display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap;">
+        <button type="button" class="btn btn-secondary" onclick="history.back()">Cancelar</button>
+        <button type="button" class="btn btn-secondary" onclick="guardarConsulta(false)">💾 Guardar borrador</button>
+        <button type="submit" class="btn btn-primary btn-lg" id="btn-guardar">✅ Guardar y Cerrar consulta</button>
+      </div>
+    </form>
+  </main>
+</div>
+
+<script src="/js/sighosp.js"></script>
+<script>
+if (!requireAuth(['MEDICO','ENFERMERO'])) {}
+renderUserBar(); initSidebarToggle();
+
+(async () => {
+    try {
+      const _d = await apiFetch('/dashboard/medico');
+      if (_d.modulosMenu) buildSidebar(_d.modulosMenu, '/consulta-medica.html');
+    } catch(e) {
+      const _n = document.getElementById('sidebar-nav');
+      if (_n) _n.innerHTML = '';
+    }
+  })();
+
+const params = new URLSearchParams(window.location.search);
+if (params.get('pacienteId')) {
+  // Si viene pacienteId por URL, cargarlo automáticamente
+  const pid = params.get('pacienteId');
+  document.getElementById('paciente-id').value = pid;
+  apiFetch('/pacientes/' + pid)
+    .then(p => seleccionarPaciente(p))
+    .catch(() => {
+      document.getElementById('paciente-buscar').placeholder = 'ID ' + pid + ' (busca manualmente si no carga)';
+      document.getElementById('paciente-id').value = pid;
+    });
+}
+if (params.get('citaId')) {
+  document.getElementById('cita-id').value = params.get('citaId');
+}
+hideLoader();
+
+// ---- F-18: Buscador CIE-10 ----
+let cieTimer = null;
+async function buscarCie10(q) {
+  clearTimeout(cieTimer);
+  if (q.length < 2) { document.getElementById('cie-dropdown').classList.remove('show'); return; }
+  cieTimer = setTimeout(async () => {
+    try {
+      const results = await apiPublic(`/hce/cie10?q=${encodeURIComponent(q)}`);
+      const dd = document.getElementById('cie-dropdown');
+      if (!results.length) { dd.classList.remove('show'); return; }
+      dd.innerHTML = results.map(r => `
+        <div class="cie-item" onclick="seleccionarCie('${r.codigo}','${r.descripcion.replace(/'/g,"\\'")}')">
+          <span class="cie-code">${r.codigo}</span>${r.descripcion}
+          <span class="cie-cat">${r.categoria}</span>
+        </div>`).join('');
+      dd.classList.add('show');
+    } catch(e) {}
+  }, 300);
+}
+
+function seleccionarCie(codigo, descripcion) {
+  document.getElementById('cie10-codigo').value = codigo;
+  document.getElementById('cie10-descripcion').value = descripcion;
+  document.getElementById('cie-cod-display').textContent = codigo;
+  document.getElementById('cie-desc-display').textContent = descripcion;
+  document.getElementById('cie-seleccionado').classList.add('show');
+  document.getElementById('cie-buscar').value = '';
+  document.getElementById('cie-dropdown').classList.remove('show');
+  document.getElementById('err-cie').classList.remove('show');
+}
+
+function limpiarCie() {
+  document.getElementById('cie10-codigo').value = '';
+  document.getElementById('cie10-descripcion').value = '';
+  document.getElementById('cie-seleccionado').classList.remove('show');
+}
+
+// Cerrar dropdown al hacer clic fuera
+document.addEventListener('click', e => {
+  if (!e.target.closest('.cie-search')) {
+    document.getElementById('cie-dropdown').classList.remove('show');
+  }
+});
+
+// ---- Guardar consulta (F-17) ----
+document.getElementById('form-consulta').addEventListener('submit', e => {
+  e.preventDefault();
+  guardarConsulta(true);
+});
+
+// ============================================================
+// Buscador de pacientes con autocompletado – Sprint 4
+// ============================================================
+
+let buscarTimeout = null;
+
+function buscarPaciente(q) {
+  clearTimeout(buscarTimeout);
+  const dropdown = document.getElementById('paciente-dropdown');
+
+  // Si ya hay un paciente seleccionado y el texto coincide, no buscar
+  if (document.getElementById('paciente-id').value && q === document.getElementById('card-nombre').textContent) {
+    dropdown.style.display = 'none';
+    return;
+  }
+
+  // Limpiar selección previa al escribir
+  if (document.getElementById('paciente-id').value) {
+    document.getElementById('paciente-id').value = '';
+    document.getElementById('paciente-card').style.display = 'none';
+  }
+
+  buscarTimeout = setTimeout(async () => {
+    try {
+      const lista = await apiFetch('/pacientes/buscar?q=' + encodeURIComponent(q.trim()));
+      mostrarDropdown(lista);
+    } catch(e) {
+      dropdown.style.display = 'none';
+    }
+  }, 300);
+}
+
+function mostrarDropdown(lista) {
+  const dropdown = document.getElementById('paciente-dropdown');
+  if (!lista.length) {
+    dropdown.innerHTML = '<div style="padding:12px 14px;color:#94a3b8;font-size:.85rem;">No se encontraron pacientes</div>';
+    dropdown.style.display = 'block';
+    return;
+  }
+  dropdown.innerHTML = lista.map(p => `
+    <div onclick="seleccionarPaciente(${JSON.stringify(p).replace(/"/g,'&quot;')})"
+      style="padding:10px 14px;cursor:pointer;border-bottom:1px solid #f1f5f9;transition:background .15s;"
+      onmouseover="this.style.background='#f0f9ff'" onmouseout="this.style.background='white'">
+      <div style="font-weight:600;color:#1e293b;">${p.nombreCompleto}</div>
+      <div style="font-size:.78rem;color:#64748b;">${p.tipoDocumento} ${p.numeroDocumento} · ${p.correo}</div>
+    </div>`).join('');
+  dropdown.style.display = 'block';
+}
+
+function seleccionarPaciente(p) {
+  // Guardar ID oculto
+  document.getElementById('paciente-id').value = p.id;
+  // Mostrar tarjeta
+  document.getElementById('card-nombre').textContent = p.nombreCompleto;
+  document.getElementById('card-doc').textContent = p.tipoDocumento + ' ' + p.numeroDocumento;
+  document.getElementById('card-correo').textContent = p.correo;
+  document.getElementById('card-id').textContent = p.id;
+  document.getElementById('paciente-card').style.display = 'block';
+  // Actualizar input de búsqueda y cerrar dropdown
+  document.getElementById('paciente-buscar').value = p.nombreCompleto;
+  document.getElementById('paciente-dropdown').style.display = 'none';
+  // Limpiar error si lo había
+  document.getElementById('err-paciente').textContent = '';
+}
+
+function limpiarPaciente() {
+  document.getElementById('paciente-id').value = '';
+  document.getElementById('paciente-buscar').value = '';
+  document.getElementById('paciente-card').style.display = 'none';
+  document.getElementById('paciente-dropdown').style.display = 'none';
+}
+
+// Cerrar dropdown al hacer clic fuera
+document.addEventListener('click', e => {
+  if (!e.target.closest('#paciente-buscar') && !e.target.closest('#paciente-dropdown')) {
+    document.getElementById('paciente-dropdown').style.display = 'none';
+  }
+});
+
+async function guardarConsulta(cerrar) {
+  clearFieldErrors();
+  document.getElementById('paciente-buscar').style.borderColor = '';
+  hideAlert('alert-form');
+
+  const pacienteId = document.getElementById('paciente-id').value.trim();
+  const motivo = document.getElementById('motivo-consulta').value.trim();
+  const cie = document.getElementById('cie10-codigo').value;
+
+  let ok = true;
+  if (!pacienteId) {
+    document.getElementById('err-paciente').textContent = 'Selecciona un paciente usando el buscador.';
+    document.getElementById('err-paciente').classList.add('show');
+    document.getElementById('paciente-buscar').style.borderColor = '#ef4444';
+    document.getElementById('paciente-buscar').focus();
+    ok = false;
+  }
+  if (motivo.length < 5) { showFieldError('motivo','Mínimo 5 caracteres.'); ok = false; }
+  if (!cie) { showFieldError('cie','Selecciona un diagnóstico CIE-10.'); ok = false; }
+  if (!ok) return;
+
+  setLoading('btn-guardar', true, '⏳ Guardando…');
+  try {
+    const body = {
+      pacienteId: parseInt(pacienteId),
+      citaId: document.getElementById('cita-id').value ? parseInt(document.getElementById('cita-id').value) : null,
+      motivoConsulta: motivo,
+      anamnesis: document.getElementById('anamnesis').value.trim(),
+      examenFisico: document.getElementById('examen-fisico').value.trim(),
+      planTratamiento: document.getElementById('plan-tratamiento').value.trim(),
+      observaciones: document.getElementById('observaciones').value.trim(),
+      cie10Codigo: cie,
+      cie10Descripcion: document.getElementById('cie10-descripcion').value,
+      tipoDiagnostico: document.getElementById('tipo-diagnostico').value,
+    };
+    const episodio = await apiFetch('/hce/consulta', { method:'POST', body: JSON.stringify(body) });
+    showAlert('alert-main','✅ Consulta guardada exitosamente.','success');
+    // Redirigir a signos vitales o HCE
+    setTimeout(() => {
+      window.location.href = `/signos-vitales.html?hceId=${episodio.id}&pacienteId=${pacienteId}`;
+    }, 1200);
+  } catch(e) {
+    showAlert('alert-form', e.mensaje || 'Error al guardar la consulta.', 'error');
+  } finally {
+    setLoading('btn-guardar', false, '✅ Guardar y Cerrar consulta');
+  }
+}
+</script>
+</body>
+</html>

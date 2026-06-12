@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Signos Vitales – SIGHOSP</title>
+  <link rel="stylesheet" href="/css/sighosp.css">
+  <style>
+    .sv-form-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;}
+    .sv-field{background:#fff;border:1.5px solid #e2e8f0;border-radius:10px;padding:12px 14px;}
+    .sv-field label{font-size:.75rem;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em;display:block;margin-bottom:6px;}
+    .sv-field input{width:100%;border:none;font-size:1.3rem;font-weight:700;color:#1e293b;background:transparent;outline:none;}
+    .sv-field .unidad{font-size:.75rem;color:#94a3b8;margin-top:2px;}
+    .sv-field.NORMAL{border-color:#27ae60;background:#eafaf1;}
+    .sv-field.ALERTA{border-color:#f39c12;background:#fef9e7;}
+    .sv-field.CRITICO{border-color:#e74c3c;background:#fdecea;}
+    .sv-field.NORMAL input{color:#27ae60;}
+    .sv-field.ALERTA input{color:#f39c12;}
+    .sv-field.CRITICO input{color:#e74c3c;}
+    .semaforo-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:20px;font-size:.82rem;font-weight:700;margin-top:4px;}
+    .semaforo-badge.NORMAL{background:#eafaf1;color:#1e8449;}
+    .semaforo-badge.ALERTA{background:#fef9e7;color:#9a7d0a;}
+    .semaforo-badge.CRITICO{background:#fdecea;color:#c0392b;}
+    .rango-ref{font-size:.68rem;color:#94a3b8;margin-top:3px;}
+    .resultado-box{background:#f8fafc;border-radius:10px;padding:14px;margin-top:16px;display:none;}
+    .resultado-box.show{display:block;}
+  </style>
+</head>
+<body>
+<div id="page-loader"><div class="spinner"></div><p>Cargando…</p></div>
+<div id="overlay" class="overlay"></div>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header"><div class="logo">SIGH<span>OSP</span></div><div class="app-sub">ClinicalCare S.A.S.</div></div>
+    <div class="sidebar-nav" id="sidebar-nav"></div>
+    <div class="sidebar-footer">
+      <div class="user-info"><div class="avatar" id="user-avatar">--</div><div><div class="user-name" id="user-name"></div><div class="user-role" id="user-role"></div></div></div>
+      <button class="btn-logout" onclick="Auth.logout()">🚪 Cerrar Sesión</button>
+    </div>
+  </aside>
+
+  <header class="topbar">
+    <button class="btn-menu" id="btn-menu">☰</button>
+    <div class="topbar-title">📊 Signos Vitales</div>
+    <div class="topbar-right">
+      <button class="btn btn-secondary" style="padding:6px 12px;font-size:.82rem;" onclick="history.back()">← Volver</button>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <div id="alert-main" class="alert"></div>
+
+    <!-- Selector episodio -->
+    <div class="card" style="margin-bottom:16px;">
+      <div class="card-title">🏥 Episodio de HCE</div>
+      <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+        <div class="form-group" style="flex:1;min-width:160px;margin-bottom:0;">
+          <label>ID del episodio HCE *</label>
+          <input type="number" id="hce-id" placeholder="Ej: 1">
+          <span class="field-error" id="err-hce"></span>
+        </div>
+        <div class="form-group" style="min-width:140px;margin-bottom:0;">
+          <label>ID del paciente</label>
+          <input type="number" id="pac-id-display" placeholder="Referencia" readonly style="background:#f8fafc;">
+        </div>
+      </div>
+      <p style="font-size:.75rem;color:#94a3b8;margin-top:6px;">💡 Demo: ID episodio = 1</p>
+    </div>
+
+    <!-- Formulario signos vitales con semáforo en tiempo real (F-19) -->
+    <div class="card">
+      <div class="card-title">📊 Registro de Signos Vitales</div>
+      <p style="font-size:.82rem;color:#94a3b8;margin-bottom:16px;">Los campos se colorean automáticamente según los rangos clínicos normales.</p>
+
+      <div class="sv-form-grid">
+
+        <div class="sv-field" id="field-temperatura">
+          <label>🌡️ Temperatura</label>
+          <input type="number" id="temperatura" step="0.1" min="30" max="45"
+            placeholder="36.5" oninput="evaluar('temperatura',this.value)">
+          <div class="unidad">°C &nbsp;|&nbsp; Normal: 36.0 – 37.5°C</div>
+          <div class="semaforo-badge" id="sem-temperatura" style="display:none;"></div>
+        </div>
+
+        <div class="sv-field" id="field-presion">
+          <label>❤️ Presión Arterial</label>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <input type="number" id="presion-sistolica" step="1" min="50" max="250"
+              placeholder="120" style="flex:1;" oninput="evaluar('presionSistolica',this.value)">
+            <span style="font-weight:700;color:#94a3b8;">/</span>
+            <input type="number" id="presion-diastolica" step="1" min="30" max="150"
+              placeholder="80" style="flex:1;" oninput="evaluar('presionDiastolica',this.value)">
+          </div>
+          <div class="unidad">mmHg &nbsp;|&nbsp; Normal: 90–140 / 60–90</div>
+          <div class="semaforo-badge" id="sem-presion" style="display:none;"></div>
+        </div>
+
+        <div class="sv-field" id="field-fc">
+          <label>💓 Frecuencia Cardíaca</label>
+          <input type="number" id="frecuencia-cardiaca" step="1" min="20" max="250"
+            placeholder="72" oninput="evaluar('frecuenciaCardiaca',this.value)">
+          <div class="unidad">lpm &nbsp;|&nbsp; Normal: 60–100 lpm</div>
+          <div class="semaforo-badge" id="sem-fc" style="display:none;"></div>
+        </div>
+
+        <div class="sv-field" id="field-spo2">
+          <label>🫁 Saturación O₂ (SpO₂)</label>
+          <input type="number" id="saturacion" step="1" min="50" max="100"
+            placeholder="98" oninput="evaluar('saturacion',this.value)">
+          <div class="unidad">% &nbsp;|&nbsp; Normal: ≥ 95%</div>
+          <div class="semaforo-badge" id="sem-spo2" style="display:none;"></div>
+        </div>
+
+        <div class="sv-field" id="field-fr">
+          <label>🌬️ Frecuencia Respiratoria</label>
+          <input type="number" id="frec-respiratoria" step="1" min="5" max="60"
+            placeholder="16" oninput="evaluar('frecuenciaRespiratoria',this.value)">
+          <div class="unidad">rpm &nbsp;|&nbsp; Normal: 12–20 rpm</div>
+          <div class="semaforo-badge" id="sem-fr" style="display:none;"></div>
+        </div>
+
+        <div class="sv-field" id="field-glucemia">
+          <label>🩸 Glucemia Capilar</label>
+          <input type="number" id="glucemia" step="1" min="20" max="600"
+            placeholder="90" oninput="evaluar('glucemia',this.value)">
+          <div class="unidad">mg/dL &nbsp;|&nbsp; Ayunas: 70–100, Postprandial: ≤180</div>
+          <div class="semaforo-badge" id="sem-glucemia" style="display:none;"></div>
+        </div>
+
+        <div class="sv-field" id="field-peso">
+          <label>⚖️ Peso</label>
+          <input type="number" id="peso" step="0.1" min="1" max="300" placeholder="70">
+          <div class="unidad">kg</div>
+        </div>
+
+        <div class="sv-field" id="field-talla">
+          <label>📏 Talla</label>
+          <input type="number" id="talla" step="0.1" min="30" max="250" placeholder="165">
+          <div class="unidad">cm</div>
+        </div>
+
+      </div>
+
+      <!-- Resultado semáforo general -->
+      <div class="resultado-box" id="resultado-general">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div style="font-size:2rem;" id="res-icono">✅</div>
+          <div>
+            <div style="font-weight:800;font-size:1rem;" id="res-texto">Estado normal</div>
+            <div style="font-size:.82rem;color:#475569;" id="res-detalle"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="alert-sv" class="alert" style="margin-top:12px;"></div>
+
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap;">
+        <button class="btn btn-secondary" onclick="limpiarFormulario()">↺ Limpiar</button>
+        <button class="btn btn-primary btn-lg" id="btn-guardar-sv" onclick="guardarSignosVitales()">
+          💾 Registrar signos vitales
+        </button>
+      </div>
+    </div>
+
+    <!-- Histórico de signos vitales del episodio -->
+    <div id="historico-sv" style="margin-top:16px;"></div>
+  </main>
+</div>
+
+<script src="/js/sighosp.js"></script>
+<script>
+if (!requireAuth(['MEDICO','ENFERMERO'])) {}
+renderUserBar(); initSidebarToggle();
+
+(async () => {
+    try {
+      const _d = await apiFetch('/dashboard/medico');
+      if (_d.modulosMenu) buildSidebar(_d.modulosMenu, '/signos-vitales.html');
+    } catch(e) {
+      const _n = document.getElementById('sidebar-nav');
+      if (_n) _n.innerHTML = '';
+    }
+  })();
+
+const params = new URLSearchParams(window.location.search);
+if (params.get('hceId')) document.getElementById('hce-id').value = params.get('hceId');
+if (params.get('pacienteId')) document.getElementById('pac-id-display').value = params.get('pacienteId');
+hideLoader();
+
+// ---- Semáforo en tiempo real (F-19) ----
+const reglas = {
+  temperatura:        { critico: v => v < 35 || v > 40,  alerta: v => v < 36 || v > 37.5, label: 'Temperatura' },
+  presionSistolica:   { critico: v => v < 80 || v > 180, alerta: v => v < 90 || v > 140,  label: 'PA Sistólica' },
+  presionDiastolica:  { critico: v => v < 50 || v > 120, alerta: v => v < 60 || v > 90,   label: 'PA Diastólica' },
+  frecuenciaCardiaca: { critico: v => v < 40 || v > 150, alerta: v => v < 60 || v > 100,  label: 'FC' },
+  saturacion:         { critico: v => v < 90,             alerta: v => v < 95,              label: 'SpO₂' },
+  frecuenciaRespiratoria: { critico: v => v < 8 || v > 30, alerta: v => v < 12 || v > 20, label: 'FR' },
+  glucemia:           { critico: v => v < 50 || v > 400,  alerta: v => v < 70 || v > 180,  label: 'Glucemia' },
+};
+
+const semMap = {
+  temperatura: 'sem-temperatura', presionSistolica: 'sem-presion',
+  presionDiastolica: 'sem-presion', frecuenciaCardiaca: 'sem-fc',
+  saturacion: 'sem-spo2', frecuenciaRespiratoria: 'sem-fr', glucemia: 'sem-glucemia'
+};
+const fieldMap = {
+  temperatura: 'field-temperatura', presionSistolica: 'field-presion',
+  presionDiastolica: 'field-presion', frecuenciaCardiaca: 'field-fc',
+  saturacion: 'field-spo2', frecuenciaRespiratoria: 'field-fr', glucemia: 'field-glucemia'
+};
+const estadosActuales = {};
+
+function evaluar(campo, valor) {
+  if (!valor) { estadosActuales[campo] = null; actualizarSemaforo(campo, null); actualizarGeneral(); return; }
+  const v = parseFloat(valor);
+  const r = reglas[campo];
+  const estado = r.critico(v) ? 'CRITICO' : r.alerta(v) ? 'ALERTA' : 'NORMAL';
+  estadosActuales[campo] = estado;
+  actualizarSemaforo(campo, estado);
+  actualizarGeneral();
+}
+
+function actualizarSemaforo(campo, estado) {
+  const semId = semMap[campo];
+  const fieldId = fieldMap[campo];
+  const sem = document.getElementById(semId);
+  const field = document.getElementById(fieldId);
+  if (!sem || !field) return;
+  if (!estado) { sem.style.display = 'none'; field.className = 'sv-field'; return; }
+  const labels = { NORMAL:'✅ Normal', ALERTA:'⚠️ Alerta', CRITICO:'🚨 Crítico' };
+  sem.textContent = labels[estado];
+  sem.className = `semaforo-badge ${estado}`;
+  sem.style.display = 'inline-flex';
+  field.className = `sv-field ${estado}`;
+}
+
+function actualizarGeneral() {
+  const estados = Object.values(estadosActuales).filter(Boolean);
+  if (!estados.length) { document.getElementById('resultado-general').classList.remove('show'); return; }
+  const general = estados.includes('CRITICO') ? 'CRITICO' : estados.includes('ALERTA') ? 'ALERTA' : 'NORMAL';
+  const textos = {
+    NORMAL:  { icono:'✅', texto:'Signos vitales normales', detalle:'Todos los parámetros dentro del rango fisiológico normal.' },
+    ALERTA:  { icono:'⚠️', texto:'Signos vitales con alerta', detalle:'Uno o más parámetros fuera del rango normal. Evaluar con el médico.' },
+    CRITICO: { icono:'🚨', texto:'¡Signos vitales críticos!', detalle:'Parámetros en rango crítico. Requiere atención médica inmediata.' },
+  };
+  const t = textos[general];
+  document.getElementById('res-icono').textContent = t.icono;
+  document.getElementById('res-texto').textContent = t.texto;
+  document.getElementById('res-detalle').textContent = t.detalle;
+  document.getElementById('resultado-general').className = `resultado-box show`;
+  document.getElementById('resultado-general').style.background =
+    general === 'CRITICO' ? '#fdecea' : general === 'ALERTA' ? '#fef9e7' : '#eafaf1';
+}
+
+function limpiarFormulario() {
+  ['temperatura','presion-sistolica','presion-diastolica','frecuencia-cardiaca',
+   'saturacion','frec-respiratoria','glucemia','peso','talla'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  Object.keys(estadosActuales).forEach(k => delete estadosActuales[k]);
+  Object.keys(semMap).forEach(k => actualizarSemaforo(k, null));
+  document.getElementById('resultado-general').classList.remove('show');
+}
+
+async function guardarSignosVitales() {
+  const hceId = document.getElementById('hce-id').value;
+  if (!hceId) { showFieldError('hce','El ID del episodio es obligatorio.'); return; }
+
+  setLoading('btn-guardar-sv', true, '⏳ Guardando…');
+  hideAlert('alert-sv');
+
+  const body = {
+    historiaClinicaId: parseInt(hceId),
+    temperatura: document.getElementById('temperatura').value ? parseFloat(document.getElementById('temperatura').value) : null,
+    presionSistolica: document.getElementById('presion-sistolica').value ? parseInt(document.getElementById('presion-sistolica').value) : null,
+    presionDiastolica: document.getElementById('presion-diastolica').value ? parseInt(document.getElementById('presion-diastolica').value) : null,
+    frecuenciaCardiaca: document.getElementById('frecuencia-cardiaca').value ? parseInt(document.getElementById('frecuencia-cardiaca').value) : null,
+    saturacionOxigeno: document.getElementById('saturacion').value ? parseInt(document.getElementById('saturacion').value) : null,
+    frecuenciaRespiratoria: document.getElementById('frec-respiratoria').value ? parseInt(document.getElementById('frec-respiratoria').value) : null,
+    pesoKg: document.getElementById('peso').value ? parseFloat(document.getElementById('peso').value) : null,
+    tallaCm: document.getElementById('talla').value ? parseFloat(document.getElementById('talla').value) : null,
+    glucemia: document.getElementById('glucemia').value ? parseInt(document.getElementById('glucemia').value) : null,
+  };
+
+  try {
+    await apiFetch('/hce/signos-vitales', { method:'POST', body: JSON.stringify(body) });
+    showAlert('alert-sv', '✅ Signos vitales registrados correctamente.', 'success');
+    const pacId = document.getElementById('pac-id-display').value;
+    setTimeout(() => {
+      window.location.href = pacId
+        ? `/hce-medico.html?pacienteId=${pacId}`
+        : `/hce-medico.html`;
+    }, 1500);
+  } catch(e) {
+    showAlert('alert-sv', e.mensaje || 'Error al registrar los signos vitales.', 'error');
+  } finally {
+    setLoading('btn-guardar-sv', false, '💾 Registrar signos vitales');
+  }
+}
+</script>
+</body>
+</html>

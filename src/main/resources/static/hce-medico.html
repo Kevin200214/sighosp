@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Historia Clínica – SIGHOSP</title>
+  <link rel="stylesheet" href="/css/sighosp.css">
+  <style>
+    .buscar-paciente{display:flex;gap:10px;margin-bottom:20px;}
+    .paciente-info{background:#e8f1fb;border-radius:10px;padding:14px 18px;margin-bottom:20px;display:flex;gap:16px;align-items:center;}
+    .paciente-avatar{width:52px;height:52px;border-radius:50%;background:#1a6fbf;color:#fff;font-size:1.2rem;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+    .timeline{position:relative;padding-left:28px;}
+    .timeline::before{content:'';position:absolute;left:10px;top:0;bottom:0;width:2px;background:#e2e8f0;}
+    .tl-item{position:relative;margin-bottom:20px;}
+    .tl-dot{position:absolute;left:-22px;top:12px;width:14px;height:14px;border-radius:50%;background:#1a6fbf;border:2px solid #fff;box-shadow:0 0 0 2px #1a6fbf;}
+    .tl-dot.cerrado{background:#27ae60;box-shadow:0 0 0 2px #27ae60;}
+    .tl-dot.critico{background:#e74c3c;box-shadow:0 0 0 2px #e74c3c;}
+    .tl-card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;cursor:pointer;transition:box-shadow .15s,border-color .15s;}
+    .tl-card:hover{box-shadow:0 3px 12px rgba(0,0,0,.10);border-color:#1a6fbf;}
+    .tl-card.expanded{border-color:#1a6fbf;box-shadow:0 2px 8px rgba(26,111,191,.15);}
+    .tl-fecha{font-size:.78rem;color:#94a3b8;margin-bottom:4px;}
+    .tl-motivo{font-size:.9rem;font-weight:700;margin-bottom:4px;}
+    .tl-cie{font-size:.8rem;color:#1a6fbf;font-weight:600;}
+    .detalle-hce{display:none;margin-top:12px;border-top:1px solid #f1f5f9;padding-top:12px;}
+    .detalle-hce.show{display:block;}
+    .seccion-clinica{margin-bottom:12px;}
+    .seccion-titulo{font-size:.75rem;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px;}
+    .seccion-texto{font-size:.875rem;color:#1e293b;line-height:1.6;}
+    .sv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin-top:8px;}
+    .sv-item{background:#f8fafc;border-radius:8px;padding:8px 10px;text-align:center;}
+    .sv-label{font-size:.7rem;color:#94a3b8;font-weight:600;}
+    .sv-value{font-size:1rem;font-weight:800;margin-top:2px;}
+    .sv-item.NORMAL .sv-value{color:#27ae60;}
+    .sv-item.ALERTA .sv-value{color:#f39c12;}
+    .sv-item.CRITICO .sv-value{color:#e74c3c;}
+    .btn-nueva-consulta{position:fixed;bottom:24px;right:24px;z-index:50;}
+    .alertas-panel{background:#fef9e7;border-left:4px solid #f39c12;border-radius:8px;padding:12px 14px;margin-bottom:16px;}
+    .empty-state{text-align:center;padding:40px;color:#94a3b8;}
+  </style>
+</head>
+<body>
+<div id="page-loader"><div class="spinner"></div><p>Cargando HCE…</p></div>
+<div id="overlay" class="overlay"></div>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header"><div class="logo">SIGH<span>OSP</span></div><div class="app-sub">ClinicalCare S.A.S.</div></div>
+    <div class="sidebar-nav" id="sidebar-nav"></div>
+    <div class="sidebar-footer">
+      <div class="user-info"><div class="avatar" id="user-avatar">--</div><div><div class="user-name" id="user-name"></div><div class="user-role" id="user-role"></div></div></div>
+      <button class="btn-logout" onclick="Auth.logout()">🚪 Cerrar Sesión</button>
+    </div>
+  </aside>
+
+  <header class="topbar">
+    <button class="btn-menu" id="btn-menu">☰</button>
+    <div class="topbar-title">📋 Historia Clínica Electrónica</div>
+    <div class="topbar-right">
+      <div class="avatar" id="topbar-avatar" style="width:32px;height:32px;font-size:.8rem;"></div>
+      <span id="topbar-username" style="font-size:.875rem;font-weight:600;color:#475569;"></span>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <div id="alert-main" class="alert"></div>
+
+    <!-- Buscador de paciente (F-16) -->
+    <div class="card" style="margin-bottom:16px;">
+      <p class="card-title">🔍 Buscar Paciente</p>
+      <div class="buscar-paciente">
+        <input type="number" id="paciente-id" placeholder="ID del paciente (ej: 1)" style="max-width:200px;" class="form-group" oninput="this.style.cssText=''">
+        <input type="text" id="paciente-correo" placeholder="O escribe el correo del paciente" style="flex:1;" class="form-group">
+        <button class="btn btn-primary" onclick="buscarPaciente()">Abrir HCE</button>
+      </div>
+      <p style="font-size:.78rem;color:#94a3b8;margin-top:4px;">💡 Demo: usa ID 1 (Ana María Torres Gómez)</p>
+    </div>
+
+    <!-- Info del paciente -->
+    <div id="paciente-info" style="display:none;" class="paciente-info">
+      <div class="paciente-avatar" id="pac-avatar">AM</div>
+      <div style="flex:1;">
+        <div style="font-size:1rem;font-weight:800;" id="pac-nombre"></div>
+        <div style="font-size:.82rem;color:#475569;" id="pac-doc"></div>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-primary" style="padding:6px 14px;font-size:.82rem;" onclick="abrirNuevaConsulta()">+ Nueva consulta</button>
+        <a id="btn-alertas" href="#" class="btn btn-secondary" style="padding:6px 14px;font-size:.82rem;">🔔 Alertas</a>
+      </div>
+    </div>
+
+    <!-- Alertas clínicas (F-23) -->
+    <div id="alertas-container" style="display:none;"></div>
+
+    <!-- Timeline HCE -->
+    <div id="hce-container">
+      <div class="empty-state">
+        <div style="font-size:3rem;margin-bottom:12px;">🏥</div>
+        <p>Busca un paciente para ver su historia clínica.</p>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Botón flotante nueva consulta -->
+<a href="/consulta-medica.html" id="btn-flotante" class="btn btn-primary btn-nueva-consulta" style="display:none;border-radius:50px;box-shadow:0 4px 16px rgba(26,111,191,.35);">
+  ✏️ Nueva Consulta
+</a>
+
+<script src="/js/sighosp.js"></script>
+<script>
+if (!requireAuth(['MEDICO','ENFERMERO','ADMINISTRADOR','AUDITOR_MEDICO'])) {}
+renderUserBar(); initSidebarToggle();
+
+(async () => {
+    try {
+      const _d = await apiFetch('/dashboard/medico');
+      if (_d.modulosMenu) buildSidebar(_d.modulosMenu, '/hce-medico.html');
+    } catch(e) {
+      const _n = document.getElementById('sidebar-nav');
+      if (_n) _n.innerHTML = '';
+    }
+  })();
+hideLoader();
+
+let pacienteActualId = null;
+
+// Pre-cargar si viene por URL
+const params = new URLSearchParams(window.location.search);
+if (params.get('pacienteId')) {
+  document.getElementById('paciente-id').value = params.get('pacienteId');
+  buscarPaciente();
+}
+
+async function buscarPaciente() {
+  const idInput = document.getElementById('paciente-id').value.trim();
+  if (!idInput) { showAlert('alert-main','Ingresa el ID del paciente.','error'); return; }
+  pacienteActualId = parseInt(idInput);
+  hideAlert('alert-main');
+  document.getElementById('hce-container').innerHTML = '<div class="spinner"></div>';
+
+  try {
+    const episodios = await apiFetch(`/hce/paciente/${pacienteActualId}`);
+    // Obtener info del paciente del primer episodio
+    if (episodios.length > 0) {
+      mostrarInfoPaciente(episodios[0], pacienteActualId);
+    } else {
+      mostrarInfoPacienteVacia(pacienteActualId);
+    }
+    renderTimeline(episodios);
+    cargarAlertas(pacienteActualId);
+    document.getElementById('btn-flotante').style.display = '';
+    document.getElementById('btn-flotante').href = `/consulta-medica.html?pacienteId=${pacienteActualId}`;
+    document.getElementById('btn-alertas').href = `#alertas-container`;
+  } catch(e) {
+    showAlert('alert-main', e.mensaje || 'Error al cargar la HCE.', 'error');
+    document.getElementById('hce-container').innerHTML = '';
+  }
+}
+
+function mostrarInfoPaciente(episodio, id) {
+  const nombre = episodio.nombrePaciente || `Paciente #${id}`;
+  document.getElementById('pac-nombre').textContent = nombre;
+  document.getElementById('pac-doc').textContent = `ID: ${id}`;
+  document.getElementById('pac-avatar').textContent = nombre.split(' ').map(w=>w[0]).join('').substring(0,2).toUpperCase();
+  document.getElementById('paciente-info').style.display = 'flex';
+  document.querySelector('#btn-alertas').href = '#alertas-container';
+}
+
+function mostrarInfoPacienteVacia(id) {
+  document.getElementById('pac-nombre').textContent = `Paciente #${id}`;
+  document.getElementById('pac-doc').textContent = 'Sin consultas previas';
+  document.getElementById('pac-avatar').textContent = '?';
+  document.getElementById('paciente-info').style.display = 'flex';
+}
+
+function abrirNuevaConsulta() {
+  window.location.href = `/consulta-medica.html?pacienteId=${pacienteActualId}`;
+}
+
+async function cargarAlertas(pacienteId) {
+  try {
+    const alertas = await apiFetch(`/hce/alertas/${pacienteId}`);
+    const cont = document.getElementById('alertas-container');
+    if (!alertas.length) { cont.style.display = 'none'; return; }
+    cont.style.display = 'block';
+    cont.innerHTML = `
+      <div class="alertas-panel">
+        <p style="font-weight:700;margin-bottom:8px;">⚠️ Alertas Clínicas Activas (${alertas.length})</p>
+        ${alertas.map(a => `
+          <div style="display:flex;gap:8px;align-items:flex-start;margin-bottom:6px;">
+            <span style="background:${a.severidad==='ALTA'?'#fdecea':a.severidad==='MEDIA'?'#fef9e7':'#eafaf1'};color:${a.severidad==='ALTA'?'#c0392b':a.severidad==='MEDIA'?'#9a7d0a':'#1e8449'};padding:1px 7px;border-radius:10px;font-size:.72rem;font-weight:700;white-space:nowrap;">${a.severidad}</span>
+            <span style="font-size:.82rem;color:#1e293b;">${a.descripcion}</span>
+          </div>`).join('')}
+      </div>`;
+  } catch(e) {}
+}
+
+const svLabel = {
+  temperatura:'Temperatura', presionSistolica:'PA Sistólica', presionDiastolica:'PA Diastólica',
+  frecuenciaCardiaca:'FC', saturacionOxigeno:'SpO₂', frecuenciaRespiratoria:'FR',
+  pesoKg:'Peso', tallaCm:'Talla', glucemia:'Glucemia'
+};
+const svUnidad = {
+  temperatura:'°C', presionSistolica:'mmHg', presionDiastolica:'mmHg',
+  frecuenciaCardiaca:'lpm', saturacionOxigeno:'%', frecuenciaRespiratoria:'rpm',
+  pesoKg:'kg', tallaCm:'cm', glucemia:'mg/dL'
+};
+const svEstadoMap = {
+  temperatura:'estadoTemperatura', presionSistolica:'estadoPresion', presionDiastolica:'estadoPresion',
+  frecuenciaCardiaca:'estadoFrecuenciaCardiaca', saturacionOxigeno:'estadoSaturacion',
+  glucemia:'estadoGlucemia'
+};
+
+function renderTimeline(episodios) {
+  if (!episodios.length) {
+    document.getElementById('hce-container').innerHTML = `
+      <div class="empty-state">
+        <div style="font-size:3rem;">📄</div>
+        <p style="margin-top:12px;">Este paciente no tiene episodios registrados.</p>
+        <a href="/consulta-medica.html?pacienteId=${pacienteActualId}" class="btn btn-primary" style="margin-top:16px;">✏️ Registrar primera consulta</a>
+      </div>`;
+    return;
+  }
+
+  const estadoBadge = {EN_CURSO:'badge-warning', CERRADO:'badge-success', ANULADO:'badge-gray'};
+
+  document.getElementById('hce-container').innerHTML = `
+    <p style="font-size:.82rem;color:#94a3b8;margin-bottom:14px;">${episodios.length} episodio(s) registrado(s)</p>
+    <div class="timeline">
+      ${episodios.map((ep, i) => `
+        <div class="tl-item" id="tl-${ep.id}">
+          <div class="tl-dot ${ep.estado === 'CERRADO' ? 'cerrado' : ''}"></div>
+          <div class="tl-card" onclick="toggleDetalle(${ep.id})">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+              <div style="flex:1;">
+                <div class="tl-fecha">📅 ${ep.fechaConsulta} · ${ep.nombreMedico} ${ep.especialidadMedico ? '· ' + ep.especialidadMedico : ''}</div>
+                <div class="tl-motivo">${ep.motivoConsulta}</div>
+                ${ep.cie10Codigo ? `<div class="tl-cie">🔖 ${ep.cie10Codigo} – ${ep.cie10Descripcion}</div>` : ''}
+              </div>
+              <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;margin-left:10px;">
+                <span class="badge ${estadoBadge[ep.estado]||'badge-gray'}">${ep.estado}</span>
+                <span style="color:#94a3b8;font-size:1rem;" id="arrow-${ep.id}">▼</span>
+              </div>
+            </div>
+
+            <!-- Detalle expandible -->
+            <div class="detalle-hce" id="det-${ep.id}">
+              ${ep.anamnesis ? `<div class="seccion-clinica"><div class="seccion-titulo">Anamnesis</div><div class="seccion-texto">${ep.anamnesis}</div></div>` : ''}
+              ${ep.examenFisico ? `<div class="seccion-clinica"><div class="seccion-titulo">Examen Físico</div><div class="seccion-texto">${ep.examenFisico}</div></div>` : ''}
+              ${ep.planTratamiento ? `<div class="seccion-clinica"><div class="seccion-titulo">Plan de Tratamiento</div><div class="seccion-texto">${ep.planTratamiento}</div></div>` : ''}
+              ${ep.observaciones ? `<div class="seccion-clinica"><div class="seccion-titulo">Observaciones</div><div class="seccion-texto">${ep.observaciones}</div></div>` : ''}
+
+              ${ep.ultimosSignosVitales ? renderSignosVitales(ep.ultimosSignosVitales) : ''}
+
+              ${ep.prescripciones && ep.prescripciones.length ? `
+                <div class="seccion-clinica">
+                  <div class="seccion-titulo">💊 Prescripciones (${ep.prescripciones.length})</div>
+                  ${ep.prescripciones.map(rx => `
+                    <div style="background:#f8fafc;border-radius:7px;padding:8px 10px;margin-top:6px;">
+                      <div style="font-size:.8rem;font-weight:700;color:#1a6fbf;">Rx ${rx.codigoPrescripcion} – ${rx.fechaEmision}</div>
+                      ${rx.medicamentos.map(m => `<div style="font-size:.78rem;color:#475569;margin-top:2px;">• ${m.nombreMedicamento} ${m.concentracion||''} – ${m.dosis} ${m.frecuencia} por ${m.duracion}</div>`).join('')}
+                      <a href="/prescripcion.html?id=${rx.id}" style="font-size:.75rem;color:#1a6fbf;margin-top:4px;display:inline-block;">Ver / imprimir →</a>
+                    </div>`).join('')}
+                </div>` : ''}
+
+              <div style="display:flex;gap:8px;margin-top:12px;">
+                <a href="/signos-vitales.html?hceId=${ep.id}" class="btn btn-secondary" style="padding:5px 12px;font-size:.78rem;">📊 Agregar signos vitales</a>
+                <a href="/prescripcion.html?hceId=${ep.id}&pacienteId=${pacienteActualId}" class="btn btn-secondary" style="padding:5px 12px;font-size:.78rem;">💊 Nueva prescripción</a>
+              </div>
+            </div>
+          </div>
+        </div>`).join('')}
+    </div>`;
+}
+
+function renderSignosVitales(sv) {
+  const campos = ['temperatura','presionSistolica','presionDiastolica','frecuenciaCardiaca','saturacionOxigeno','frecuenciaRespiratoria','pesoKg','tallaCm','glucemia'];
+  const items = campos.filter(k => sv[k] != null).map(k => {
+    const estadoKey = svEstadoMap[k];
+    const estado = estadoKey ? sv[estadoKey] || 'NORMAL' : 'NORMAL';
+    return `<div class="sv-item ${estado}">
+      <div class="sv-label">${svLabel[k]||k}</div>
+      <div class="sv-value">${sv[k]} <small style="font-size:.6rem;">${svUnidad[k]||''}</small></div>
+    </div>`;
+  }).join('');
+  if (!items) return '';
+  return `<div class="seccion-clinica">
+    <div class="seccion-titulo">📊 Signos Vitales <span class="badge ${sv.estadoGeneral==='CRITICO'?'badge-danger':sv.estadoGeneral==='ALERTA'?'badge-warning':'badge-success'}" style="margin-left:6px;">${sv.estadoGeneral}</span></div>
+    <div class="sv-grid">${items}</div>
+  </div>`;
+}
+
+function toggleDetalle(id) {
+  const det = document.getElementById('det-' + id);
+  const arrow = document.getElementById('arrow-' + id);
+  const card = det.closest('.tl-card');
+  const open = det.classList.contains('show');
+  det.classList.toggle('show', !open);
+  card.classList.toggle('expanded', !open);
+  arrow.textContent = open ? '▼' : '▲';
+}
+</script>
+</body>
+</html>

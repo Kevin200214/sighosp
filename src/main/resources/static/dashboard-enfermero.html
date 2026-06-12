@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Enfermería – SIGHOSP ClinicalCare</title>
+  <link rel="stylesheet" href="/css/sighosp.css">
+</head>
+<body>
+
+<div id="page-loader">
+  <div class="spinner"></div>
+  <p>Cargando SIGHOSP…</p>
+</div>
+
+<div id="overlay" class="overlay"></div>
+
+<div class="layout">
+
+  <!-- F-06: Menú Lateral -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">SIGH<span>OSP</span></div>
+      <div class="app-sub">ClinicalCare S.A.S.</div>
+    </div>
+    <div class="sidebar-nav" id="sidebar-nav">
+      <div class="spinner" style="width:24px;height:24px;margin:20px auto;"></div>
+    </div>
+    <div class="sidebar-footer">
+      <div class="user-info">
+        <div class="avatar" id="user-avatar">--</div>
+        <div>
+          <div class="user-name" id="user-name">Cargando…</div>
+          <div class="user-role" id="user-role"></div>
+        </div>
+      </div>
+      <button class="btn-logout" onclick="Auth.logout()">🚪 Cerrar Sesión</button>
+    </div>
+  </aside>
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <button class="btn-menu" id="btn-menu">☰</button>
+    <div class="topbar-title">🩺 Dashboard Enfermería</div>
+    <div class="topbar-right">
+      <div class="avatar" id="topbar-avatar" style="width:32px;height:32px;font-size:.8rem;">--</div>
+      <span id="topbar-username" style="font-size:.875rem;font-weight:600;color:#475569;"></span>
+    </div>
+  </header>
+
+  <main class="main-content">
+
+    <div id="alert-dash" class="alert" style="margin-bottom:16px;"></div>
+
+    <!-- Bienvenida -->
+    <div style="margin-bottom:22px;">
+      <h2 style="font-size:1.3rem;font-weight:800;" id="bienvenida">Hola…</h2>
+      <p style="color:#94a3b8;font-size:.875rem;" id="fecha-hoy"></p>
+    </div>
+
+    <!-- Estadísticas del turno -->
+    <div class="stats-grid" style="margin-bottom:24px;">
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#e8f1fb;">🛏️</div>
+        <div class="stat-value" id="stat-pacientes">–</div>
+        <div class="stat-label">Pacientes activos</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#fef9e7;">💊</div>
+        <div class="stat-value" id="stat-medicaciones">–</div>
+        <div class="stat-label">Medicaciones pendientes</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#fdecea;">🔴</div>
+        <div class="stat-value" id="stat-alertas">–</div>
+        <div class="stat-label">Alertas de signos vitales</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#eafaf1;">✅</div>
+        <div class="stat-value" id="stat-realizadas">–</div>
+        <div class="stat-label">Actividades realizadas</div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+
+      <!-- Pacientes a cargo -->
+      <div class="card">
+        <div class="card-title">🛏️ Pacientes a Cargo – Turno Actual</div>
+        <div id="lista-pacientes">
+          <div class="spinner" style="width:24px;height:24px;margin:20px auto;"></div>
+        </div>
+      </div>
+
+      <!-- Medicaciones pendientes -->
+      <div class="card">
+        <div class="card-title">💊 Medicaciones Pendientes</div>
+        <div id="lista-medicaciones">
+          <div class="spinner" style="width:24px;height:24px;margin:20px auto;"></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Notas de turno -->
+    <div class="card" style="margin-top:20px;">
+      <div class="card-title">📝 Notas del Turno</div>
+      <div id="notas-turno" style="color:#94a3b8;font-size:.875rem;padding:12px 0;">
+        Cargando notas…
+      </div>
+      <button class="btn btn-primary" style="margin-top:12px;" onclick="window.location.href='/tablero-enfermeria.html'">
+        🏥 Ver Tablero de Turno Completo
+      </button>
+    </div>
+
+  </main>
+</div>
+
+<script src="/js/sighosp.js"></script>
+<script>
+  // F-07: Ruta protegida – solo ENFERMERO
+  requireAuth(['ENFERMERO']);
+
+  // Inicializar navbar/sidebar
+  const u = Auth.user();
+  renderUserBar();
+  initSidebarToggle();
+  hideLoader();
+
+  document.getElementById('fecha-hoy').textContent = new Date().toLocaleDateString('es-CO',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+
+  // Menú lateral para enfermero
+  (async () => {
+    try {
+      const _d = await apiFetch('/dashboard/enfermero');
+      if (_d.modulosMenu) buildSidebar(_d.modulosMenu, '/dashboard-enfermero.html');
+    } catch(e) {
+      const _n = document.getElementById('sidebar-nav');
+      if (_n) _n.innerHTML = '';
+    }
+  })();
+
+  // Nombre bienvenida
+  if (u) {
+    document.getElementById('bienvenida').textContent = 'Hola, ' + (u.nombreCompleto || u.nombre || 'Enfermero/a') + ' 👋';
+  }
+
+  // Datos de prueba (Sprint 5 integrará el API real de enfermería)
+  const pacientesPrueba = [
+    {nombre:'Ana Torres',   cama:'Hab 101-A', estado:'Estable',  diagnostico:'Neumonía'},
+    {nombre:'Pedro Ramírez',cama:'Hab 102-B', estado:'Alerta',   diagnostico:'Post-cirugía'},
+    {nombre:'Luis Gómez',   cama:'Hab 103-A', estado:'Crítico',  diagnostico:'IAM'},
+  ];
+  const estadoColor = {Estable:'badge-success', Alerta:'badge-warning', Crítico:'badge-danger'};
+
+  document.getElementById('stat-pacientes').textContent   = pacientesPrueba.length;
+  document.getElementById('stat-medicaciones').textContent = '4';
+  document.getElementById('stat-alertas').textContent      = '1';
+  document.getElementById('stat-realizadas').textContent   = '7';
+
+  document.getElementById('lista-pacientes').innerHTML = pacientesPrueba.map(p => `
+    <div class="alert-item">
+      <div style="width:36px;height:36px;border-radius:50%;background:#e8f1fb;color:#1a6fbf;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;">
+        ${p.nombre.split(' ').map(w=>w[0]).join('').substring(0,2)}
+      </div>
+      <div style="flex:1;">
+        <div class="alert-info-text">${p.nombre}</div>
+        <div class="alert-info-sub">🛏️ ${p.cama} · ${p.diagnostico}</div>
+      </div>
+      <span class="badge ${estadoColor[p.estado]}">${p.estado}</span>
+    </div>`).join('');
+
+  const medsPrueba = [
+    {paciente:'Ana Torres',   medicamento:'Amoxicilina 500mg', hora:'08:00', via:'Oral'},
+    {paciente:'Pedro Ramírez',medicamento:'Tramadol 50mg',     hora:'10:00', via:'IV'},
+    {paciente:'Ana Torres',   medicamento:'Ibuprofeno 400mg',  hora:'12:00', via:'Oral'},
+    {paciente:'Luis Gómez',   medicamento:'Heparina 5000UI',   hora:'14:00', via:'SC'},
+  ];
+  document.getElementById('lista-medicaciones').innerHTML = medsPrueba.map(m => `
+    <div class="alert-item">
+      <div class="alert-dot media"></div>
+      <div>
+        <div class="alert-info-text">${m.paciente}</div>
+        <div class="alert-info-sub">💊 ${m.medicamento} · Vía ${m.via}</div>
+        <div class="alert-info-sub">⏰ ${m.hora}</div>
+      </div>
+    </div>`).join('');
+
+  document.getElementById('notas-turno').innerHTML = `
+    <div class="alert-item">
+      <div class="alert-dot baja"></div>
+      <div>
+        <div class="alert-info-text">Nota – 07:30</div>
+        <div class="alert-info-sub">Paciente Pedro Ramírez reportó dolor 6/10 en herida quirúrgica. Se notificó al Dr. Mendoza.</div>
+      </div>
+    </div>`;
+
+  document.getElementById('page-loader').style.display = 'none';
+</script>

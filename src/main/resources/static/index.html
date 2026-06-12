@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>SIGHOSP – Redirigiendo…</title>
+  <link rel="stylesheet" href="/css/sighosp.css">
+</head>
+<body>
+<div id="page-loader">
+  <div class="spinner"></div>
+  <p>Cargando SIGHOSP…</p>
+</div>
+<script src="/js/sighosp.js"></script>
+<script>
+  // Redirigir a login o dashboard según sesión
+  if (Auth.loggedIn()) {
+    redirectByRole(Auth.user().rol);
+  } else {
+    window.location.href = '/login.html';
+  }
+</script>
+</body>
+</html>

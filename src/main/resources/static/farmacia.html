@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Farmacia – SIGHOSP</title>
+<link rel="stylesheet" href="/css/sighosp.css">
+<style>
+  /* Estilos específicos de farmacia — el resto viene de sighosp.css */
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+  .stat-card {
+    background: var(--white);
+    border-radius: 12px;
+    padding: 18px 20px;
+    box-shadow: var(--shadow);
+    border: 1px solid var(--gray-100);
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .form-group { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+  .form-group label { font-size: 0.82rem; font-weight: 600; color: var(--gray-600); }
+  .form-group input, .form-group select {
+    border: 1.5px solid var(--gray-200);
+    border-radius: 7px;
+    padding: 8px 10px;
+    font-size: 0.88rem;
+    background: var(--white);
+    color: var(--gray-800);
+    transition: border-color .2s;
+  }
+  .form-group input:focus, .form-group select:focus {
+    outline: none; border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(26,111,191,.12);
+  }
+  .page-header {
+    display: flex; justify-content: space-between;
+    align-items: flex-start; margin-bottom: 24px;
+    padding-bottom: 20px; border-bottom: 2px solid var(--gray-100);
+  }
+  .page-header h2 { margin: 0; font-size: 1.4rem; color: var(--gray-800); }
+  .page-header p { color: var(--gray-400); margin: 4px 0 0; font-size: 0.88rem; }
+</style>
+</head>
+<body>
+
+<div id="page-loader" style="display:none">
+  <div class="spinner"></div>
+  <p>Cargando SIGHOSP…</p>
+</div>
+
+<div id="overlay" class="overlay"></div>
+
+<div class="layout">
+
+  <!-- Menú Lateral -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">SIGH<span>OSP</span></div>
+      <div class="app-sub">ClinicalCare S.A.S.</div>
+    </div>
+    <div class="sidebar-nav" id="sidebar-nav">
+      <div class="spinner" style="width:24px;height:24px;margin:20px auto;"></div>
+    </div>
+    <div class="sidebar-footer">
+      <div class="user-info">
+        <div class="avatar" id="user-avatar">--</div>
+        <div>
+          <div class="user-name" id="user-name">Cargando…</div>
+          <div class="user-role" id="user-role"></div>
+        </div>
+      </div>
+      <button class="btn-logout" onclick="Auth.logout()">🚪 Cerrar Sesión</button>
+    </div>
+  </aside>
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <button class="btn-menu" id="btn-menu">☰</button>
+    <div class="topbar-title">💊 Farmacia</div>
+    <div class="topbar-right">
+      <div class="avatar" id="topbar-avatar" style="width:32px;height:32px;font-size:.8rem;">--</div>
+      <span id="topbar-username" style="font-size:.875rem;font-weight:600;color:#475569;"></span>
+    </div>
+  </header>
+
+  <main class="main-content">
+  <div class="page-container" style="padding:0;background:none;box-shadow:none;">
+  <div id="alert-page" class="alert" style="margin-bottom:14px;"></div>
+<div class="page-header">
+    <div>
+      <h2>💊 Farmacia</h2>
+      <p>Inventario y dispensación de medicamentos (F-29 / F-30)</p>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-outline" onclick="abrirModalMed()">+ Medicamento</button>
+      <button class="btn btn-primary" onclick="abrirModalDispensar()">💊 Dispensar</button>
+    </div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card"><div class="stat-num" id="statTotal" style="color:var(--primary);">–</div><div class="stat-label">Medicamentos</div></div>
+    <div class="stat-card"><div class="stat-num" id="statDisponibles" style="color:#22c55e;">–</div><div class="stat-label">Disponibles</div></div>
+    <div class="stat-card"><div class="stat-num" id="statBajoStock" style="color:#f59e0b;">–</div><div class="stat-label">Bajo stock</div></div>
+    <div class="stat-card"><div class="stat-num" id="statAgotados" style="color:#ef4444;">–</div><div class="stat-label">Agotados</div></div>
+  </div>
+
+  <div id="alertasBajoStock"></div>
+
+  <div class="tabs">
+    <div class="tab active" onclick="cambiarTab('inventario', this)">📦 Inventario</div>
+    <div class="tab" onclick="cambiarTab('dispensaciones', this)">📋 Dispensaciones</div>
+  </div>
+
+  <!-- Tab Inventario -->
+  <div id="tab-inventario" class="tab-content active">
+    <div class="card-section">
+      <div class="section-header">
+        <span class="section-title">Medicamentos en Inventario</span>
+        <input type="text" id="buscarMed" placeholder="Buscar medicamento..." 
+          style="border:1px solid var(--border);border-radius:7px;padding:6px 12px;font-size:0.85rem;"
+          onkeyup="filtrarInventario()">
+      </div>
+      <table>
+        <thead>
+          <tr><th>Medicamento</th><th>ATC</th><th>Forma</th><th>Stock</th><th>Mín.</th><th>Vencimiento</th><th>Estado</th><th>Acc.</th></tr>
+        </thead>
+        <tbody id="tbodyInventario">
+          <tr><td colspan="8" style="text-align:center;color:var(--text-secondary);">Cargando...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Tab Dispensaciones -->
+  <div id="tab-dispensaciones" class="tab-content">
+    <div class="card-section">
+      <div class="section-header">
+        <span class="section-title">Historial de Dispensaciones</span>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Prescripción</th><th>Medicamento</th><th>Paciente</th><th>Farmacéutico</th><th>Cantidad</th><th>Fecha</th></tr>
+        </thead>
+        <tbody id="tbodyDisp">
+          <tr><td colspan="6" style="text-align:center;color:var(--text-secondary);">Cargando...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div><!-- /.page-container -->
+  </main>
+</div><!-- /.layout -->
+
+<!-- Modal nuevo medicamento -->
+<div class="modal-overlay" id="modalMed">
+  <div class="modal">
+    <h3 style="margin:0 0 18px;">Nuevo Medicamento</h3>
+    <div class="form-group">
+      <label>Nombre del Medicamento *</label>
+      <input type="text" id="medNombre" placeholder="Ej: Losartán 50mg">
+    </div>
+    <div class="form-grid-2">
+      <div class="form-group">
+        <label>Código ATC</label>
+        <input type="text" id="medAtc" placeholder="Ej: C09CA01">
+      </div>
+      <div class="form-group">
+        <label>Forma Farmacéutica</label>
+        <input type="text" id="medForma" placeholder="Ej: Tableta">
+      </div>
+      <div class="form-group">
+        <label>Concentración</label>
+        <input type="text" id="medConc" placeholder="Ej: 50mg">
+      </div>
+      <div class="form-group">
+        <label>Stock Disponible *</label>
+        <input type="number" id="medStock" min="0" value="0">
+      </div>
+      <div class="form-group">
+        <label>Stock Mínimo</label>
+        <input type="number" id="medStockMin" min="0" value="10">
+      </div>
+      <div class="form-group">
+        <label>Fecha de Vencimiento</label>
+        <input type="date" id="medVencimiento">
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:8px;justify-content:flex-end;">
+      <button class="btn btn-outline" onclick="cerrarModal('modalMed')">Cancelar</button>
+      <button class="btn btn-primary" onclick="crearMedicamento()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal dispensar -->
+<div class="modal-overlay" id="modalDispensar">
+  <div class="modal">
+    <h3 style="margin:0 0 6px;">💊 Dispensar Medicamento (F-30)</h3>
+    <p style="color:var(--text-secondary);font-size:0.85rem;margin:0 0 18px;">Completa los datos de la prescripción y el medicamento a dispensar.</p>
+    <div class="form-group">
+      <label>ID Prescripción *</label>
+      <input type="number" id="dispPrescId" placeholder="ID de la prescripción">
+    </div>
+    <div class="form-group">
+      <label>ID Paciente *</label>
+      <input type="number" id="dispPacienteId" placeholder="ID del paciente">
+    </div>
+    <div class="form-group">
+      <label>Medicamento *</label>
+      <select id="dispMedId">
+        <option value="">Selecciona...</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Cantidad a dispensar *</label>
+      <input type="number" id="dispCantidad" min="1" value="1">
+    </div>
+    <div class="form-group">
+      <label>Observaciones</label>
+      <input type="text" id="dispObs" placeholder="Instrucciones adicionales al paciente...">
+    </div>
+    <div style="display:flex;gap:10px;margin-top:8px;justify-content:flex-end;">
+      <button class="btn btn-outline" onclick="cerrarModal('modalDispensar')">Cancelar</button>
+      <button class="btn btn-primary" onclick="dispensar()">Dispensar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal actualizar stock -->
+<div class="modal-overlay" id="modalStock">
+  <div class="modal" style="width:380px;">
+    <h3 style="margin:0 0 18px;">Actualizar Stock</h3>
+    <p id="modalStockNombre" style="font-weight:600;margin:0 0 16px;"></p>
+    <input type="hidden" id="modalStockId">
+    <div class="form-group">
+      <label>Nuevo Stock *</label>
+      <input type="number" id="nuevoStock" min="0">
+    </div>
+    <div style="display:flex;gap:10px;margin-top:8px;justify-content:flex-end;">
+      <button class="btn btn-outline" onclick="cerrarModal('modalStock')">Cancelar</button>
+      <button class="btn btn-primary" onclick="actualizarStock()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<script src="/js/sighosp.js"></script>
+<script>
+// Mostrar loader mientras inicializamos
+(function() {
+  const l = document.getElementById('page-loader');
+  if (l) l.style.display = 'flex';
+})();
+
+// Función central que siempre oculta el loader, pase lo que pase
+function ocultarLoader() {
+  const l = document.getElementById('page-loader');
+  if (l) l.style.display = 'none';
+}
+
+// Guardas: si sighosp.js no cargó por algún motivo, definir stubs
+if (typeof requireAuth     === 'undefined') window.requireAuth     = () => true;
+if (typeof Auth            === 'undefined') window.Auth            = { token: () => null, user: () => null, logout: () => { location.href='/login.html'; }, loggedIn: () => false };
+if (typeof apiFetch        === 'undefined') window.apiFetch        = (url, opts) => fetch(url, opts).then(r => r.json());
+if (typeof renderUserBar   === 'undefined') window.renderUserBar   = () => {};
+if (typeof initSidebarToggle==='undefined') window.initSidebarToggle=() => {};
+if (typeof buildSidebar    === 'undefined') window.buildSidebar    = () => {};
+if (typeof showAlert       === 'undefined') window.showAlert       = (msg) => console.warn(msg);
+if (typeof hideLoader      === 'undefined') window.hideLoader      = ocultarLoader;
+
+try {
+  if (!requireAuth(['FARMACEUTICO','ADMINISTRADOR','ADMINISTRATIVO'])) {
+    ocultarLoader(); // por si redirige tarde
+  } else {
+    renderUserBar();
+    initSidebarToggle();
+    ocultarLoader(); // ← siempre se oculta aquí
+  }
+} catch(e) {
+  console.error('Error init farmacia:', e);
+  ocultarLoader(); // incluso si algo falla, ocultar loader
+}
+
+// Cargar menú lateral con el endpoint correcto según rol
+(async () => {
+  try {
+    const rolActual = (Auth.user() && Auth.user().rol) ? Auth.user().rol : '';
+    const dashEndpoints = {
+      FARMACEUTICO:   '/api/dashboard/farmaceutico',
+      ADMINISTRADOR:  '/api/dashboard/administrativo',
+      ADMINISTRATIVO: '/api/dashboard/administrativo'
+    };
+    const endpoint = dashEndpoints[rolActual] || '/api/dashboard/farmaceutico';
+    const data = await apiFetch(endpoint);
+    if (data.modulosMenu) buildSidebar(data.modulosMenu, '/farmacia.html');
+  } catch(e) {
+    const nav = document.getElementById('sidebar-nav');
+    if (nav) nav.innerHTML = '';
+  }
+})();
+
+const token = Auth.token();
+const user = Auth.user() || {};
+let inventario = [];
+
+function cambiarTab(nombre, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('tab-' + nombre).classList.add('active');
+  if (nombre === 'dispensaciones') cargarDispensaciones();
+}
+
+async function cargarInventario() {
+  try {
+    const res = await fetch('/api/farmacia/inventario', { headers: { Authorization: 'Bearer ' + token } });
+    if (!res.ok) throw new Error('Error ' + res.status + ': ' + res.statusText);
+    inventario = await res.json();
+    renderInventario(inventario);
+    actualizarStats(inventario);
+    poblarSelectMedicamentos(inventario);
+    mostrarAlertas(inventario);
+  } catch(e) {
+    const tbody = document.getElementById('tbodyInventario');
+    if (tbody) tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:#ef4444;">⚠️ Error al cargar inventario: ' + e.message + '</td></tr>';
+    console.error('cargarInventario:', e);
+  }
+}
+
+function renderInventario(lista) {
+  const tbody = document.getElementById('tbodyInventario');
+  if (!lista.length) { tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text-secondary);">Sin medicamentos</td></tr>'; return; }
+  const badgeClass = { DISPONIBLE:'badge-disponible', AGOTADO:'badge-agotado', POR_VENCER:'badge-por_vencer', VENCIDO:'badge-vencido' };
+  tbody.innerHTML = lista.map(m => {
+    const pct = m.stockMinimo > 0 ? Math.min(100, Math.round(m.stockDisponible / (m.stockMinimo * 3) * 100)) : 100;
+    const fillClass = pct <= 20 ? 'critico' : pct <= 50 ? 'bajo' : '';
+    return `
+    <tr>
+      <td><b>${m.nombreMedicamento}</b></td>
+      <td style="font-family:monospace;font-size:0.78rem;">${m.codigoAtc || '–'}</td>
+      <td>${m.formaFarmaceutica || '–'} ${m.concentracion || ''}</td>
+      <td>
+        <span style="font-weight:700;${m.bajStock?'color:#f59e0b;':''}">${m.stockDisponible}</span>
+        <div class="stock-bar"><div class="stock-fill ${fillClass}" style="width:${pct}%"></div></div>
+      </td>
+      <td>${m.stockMinimo}</td>
+      <td style="font-size:0.82rem;">${m.fechaVencimiento || '–'}</td>
+      <td><span class="badge badge-${m.estado.toLowerCase()}">${m.estado.replace('_',' ')}</span></td>
+      <td>
+        <button onclick="abrirActualizarStock(${m.id},'${m.nombreMedicamento}',${m.stockDisponible})" 
+          class="btn btn-outline btn-sm">Stock</button>
+      </td>
+    </tr>`; }).join('');
+}
+
+function actualizarStats(lista) {
+  document.getElementById('statTotal').textContent = lista.length;
+  document.getElementById('statDisponibles').textContent = lista.filter(m => m.estado === 'DISPONIBLE').length;
+  document.getElementById('statBajoStock').textContent = lista.filter(m => m.bajStock).length;
+  document.getElementById('statAgotados').textContent = lista.filter(m => m.estado === 'AGOTADO').length;
+}
+
+function mostrarAlertas(lista) {
+  const bajos = lista.filter(m => m.bajStock || m.estado === 'AGOTADO' || m.estado === 'POR_VENCER');
+  const div = document.getElementById('alertasBajoStock');
+  if (!bajos.length) { div.innerHTML = ''; return; }
+  div.innerHTML = `<div class="alerta-stock">⚠️ <b>${bajos.length} medicamento(s) requieren atención:</b> ${bajos.map(m => m.nombreMedicamento + ' (' + m.estado.replace('_',' ') + ')').join(', ')}</div>`;
+}
+
+function poblarSelectMedicamentos(lista) {
+  const sel = document.getElementById('dispMedId');
+  const disponibles = lista.filter(m => m.estado !== 'AGOTADO' && m.estado !== 'VENCIDO');
+  sel.innerHTML = '<option value="">Selecciona...</option>' + 
+    disponibles.map(m => `<option value="${m.id}">${m.nombreMedicamento} — Stock: ${m.stockDisponible}</option>`).join('');
+}
+
+function filtrarInventario() {
+  const q = document.getElementById('buscarMed').value.toLowerCase();
+  renderInventario(inventario.filter(m => m.nombreMedicamento.toLowerCase().includes(q) || (m.codigoAtc || '').toLowerCase().includes(q)));
+}
+
+async function cargarDispensaciones() {
+  const res = await fetch('/api/farmacia/dispensaciones', { headers: { Authorization: 'Bearer ' + token } });
+  const lista = await res.json();
+  const tbody = document.getElementById('tbodyDisp');
+  if (!lista.length) { tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-secondary);">Sin dispensaciones registradas</td></tr>'; return; }
+  tbody.innerHTML = lista.map(d => `
+    <tr>
+      <td style="font-family:monospace;font-size:0.8rem;">${d.prescripcionCodigo || '–'}</td>
+      <td>${d.medicamentoNombre}</td>
+      <td>${d.pacienteNombre}</td>
+      <td>${d.farmaceuticoNombre}</td>
+      <td style="text-align:center;font-weight:700;">${d.cantidadDispensada}</td>
+      <td style="font-size:0.82rem;">${new Date(d.fechaDispensacion).toLocaleString('es-CO')}</td>
+    </tr>`).join('');
+}
+
+function abrirModalMed() { document.getElementById('modalMed').classList.add('active'); }
+function abrirModalDispensar() { cargarInventario(); document.getElementById('modalDispensar').classList.add('active'); }
+function cerrarModal(id) { document.getElementById(id).classList.remove('active'); }
+
+function abrirActualizarStock(id, nombre, stockActual) {
+  document.getElementById('modalStockId').value = id;
+  document.getElementById('modalStockNombre').textContent = nombre;
+  document.getElementById('nuevoStock').value = stockActual;
+  document.getElementById('modalStock').classList.add('active');
+}
+
+async function crearMedicamento() {
+  const body = {
+    nombreMedicamento: document.getElementById('medNombre').value,
+    codigoAtc: document.getElementById('medAtc').value,
+    formaFarmaceutica: document.getElementById('medForma').value,
+    concentracion: document.getElementById('medConc').value,
+    stockDisponible: parseInt(document.getElementById('medStock').value) || 0,
+    stockMinimo: parseInt(document.getElementById('medStockMin').value) || 10,
+    fechaVencimiento: document.getElementById('medVencimiento').value || null,
+  };
+  if (!body.nombreMedicamento) { showAlert('alert-page', 'Ingresa el nombre del medicamento'); return; }
+  const res = await fetch('/api/farmacia/medicamentos', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) { const e = await res.json(); showAlert('alert-page', 'Error: ' + (e.mensaje || 'Intenta de nuevo')); return; }
+  cerrarModal('modalMed');
+  cargarInventario();
+  showAlert('alert-page', 'Medicamento registrado correctamente');
+}
+
+async function actualizarStock() {
+  const id = document.getElementById('modalStockId').value;
+  const nuevoStock = parseInt(document.getElementById('nuevoStock').value);
+  const res = await fetch('/api/farmacia/medicamentos/stock', {
+    method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    body: JSON.stringify({ medicamentoId: parseInt(id), nuevoStock })
+  });
+  if (!res.ok) { showAlert('alert-page', 'Error al actualizar stock'); return; }
+  cerrarModal('modalStock');
+  cargarInventario();
+}
+
+async function dispensar() {
+  const body = {
+    prescripcionId: parseInt(document.getElementById('dispPrescId').value),
+    medicamentoId: parseInt(document.getElementById('dispMedId').value),
+    pacienteId: parseInt(document.getElementById('dispPacienteId').value),
+    cantidadDispensada: parseInt(document.getElementById('dispCantidad').value),
+    observaciones: document.getElementById('dispObs').value,
+  };
+  if (!body.prescripcionId || !body.medicamentoId || !body.pacienteId) { showAlert('alert-page', 'Completa todos los campos obligatorios'); return; }
+  try {
+    const res = await fetch('/api/farmacia/dispensaciones', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify(body)
+    });
+    if (!res.ok) { const e = await res.json(); throw new Error(e.mensaje || 'Error'); }
+    cerrarModal('modalDispensar');
+    cargarInventario();
+    cambiarTab('dispensaciones', document.querySelectorAll('.tab')[1]);
+    showAlert('alert-page', 'Medicamento dispensado correctamente');
+  } catch(e) { showAlert('alert-page', 'Error: ' + e.message); }
+}
+
+cargarInventario();
+</script>
+</body>
+</html>

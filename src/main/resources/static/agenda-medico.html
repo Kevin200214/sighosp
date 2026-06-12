@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agenda Semanal – SIGHOSP</title>
+  <link rel="stylesheet" href="/css/sighosp.css">
+  <style>
+    .cal-nav{display:flex;align-items:center;gap:12px;margin-bottom:16px;}
+    .cal-btn{background:#f1f5f9;border:none;border-radius:7px;padding:7px 14px;cursor:pointer;font-weight:700;color:#475569;font-size:.875rem;}
+    .cal-btn:hover{background:#e2e8f0;}
+    .cal-btn.today{background:#1a6fbf;color:#fff;}
+    .semana-grid{display:grid;grid-template-columns:60px repeat(7,1fr);gap:0;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;}
+    .col-header{background:#f8fafc;padding:8px 4px;text-align:center;font-size:.78rem;font-weight:700;color:#475569;border-bottom:1px solid #e2e8f0;border-right:1px solid #e2e8f0;}
+    .col-header.hoy{background:#e8f1fb;color:#1a6fbf;}
+    .hora-label{background:#f8fafc;padding:6px 4px;text-align:right;font-size:.7rem;color:#94a3b8;border-right:1px solid #e2e8f0;border-bottom:1px solid #f1f5f9;padding-right:8px;}
+    .cel{border-right:1px solid #f1f5f9;border-bottom:1px solid #f1f5f9;min-height:32px;position:relative;cursor:default;}
+    .cita-bloque{margin:1px 2px;border-radius:5px;padding:3px 6px;font-size:.72rem;font-weight:600;cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;line-height:1.3;}
+    .presencial{background:#dbeafe;color:#1e40af;border-left:3px solid #1a6fbf;}
+    .presencial:hover{background:#bfdbfe;}
+    .telemedicina{background:#dcfce7;color:#166534;border-left:3px solid #17a589;}
+    .telemedicina:hover{background:#bbf7d0;}
+    .urgente{background:#fee2e2;color:#991b1b;border-left:3px solid #e74c3c;}
+    .urgente:hover{background:#fecaca;}
+    .leyenda{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:14px;font-size:.78rem;}
+    .ley-item{display:flex;align-items:center;gap:5px;}
+    .ley-dot{width:12px;height:12px;border-radius:3px;}
+  </style>
+</head>
+<body>
+<div id="page-loader"><div class="spinner"></div><p>Cargando agenda…</p></div>
+<div id="overlay" class="overlay"></div>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header"><div class="logo">SIGH<span>OSP</span></div><div class="app-sub">ClinicalCare S.A.S.</div></div>
+    <div class="sidebar-nav" id="sidebar-nav"></div>
+    <div class="sidebar-footer">
+      <div class="user-info"><div class="avatar" id="user-avatar">--</div><div><div class="user-name" id="user-name"></div><div class="user-role" id="user-role"></div></div></div>
+      <button class="btn-logout" onclick="Auth.logout()">🚪 Cerrar Sesión</button>
+    </div>
+  </aside>
+
+  <header class="topbar">
+    <button class="btn-menu" id="btn-menu">☰</button>
+    <div class="topbar-title">🗓️ Mi Agenda Semanal</div>
+    <div class="topbar-right">
+      <div class="avatar" id="topbar-avatar" style="width:32px;height:32px;font-size:.8rem;"></div>
+      <span id="topbar-username" style="font-size:.875rem;font-weight:600;color:#475569;"></span>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <div id="alert-main" class="alert"></div>
+
+    <!-- Stats -->
+    <div class="stats-row" style="margin-bottom:18px;">
+      <div class="stat-card"><div class="stat-icon" style="background:#e8f1fb;">📋</div><div class="stat-value" id="stat-total">-</div><div class="stat-label">Esta semana</div></div>
+      <div class="stat-card"><div class="stat-icon" style="background:#eafaf1;">✅</div><div class="stat-value" id="stat-comp">-</div><div class="stat-label">Completadas</div></div>
+      <div class="stat-card"><div class="stat-icon" style="background:#fef9e7;">⏳</div><div class="stat-value" id="stat-pend">-</div><div class="stat-label">Pendientes</div></div>
+      <div class="stat-card"><div class="stat-icon" style="background:#fdecea;">❌</div><div class="stat-value" id="stat-canc">-</div><div class="stat-label">Canceladas</div></div>
+    </div>
+
+    <div class="card">
+      <!-- Navegación semana -->
+      <div class="cal-nav">
+        <button class="cal-btn" onclick="cambiarSemana(-1)">← Semana anterior</button>
+        <span id="semana-label" style="font-weight:700;color:#1a6fbf;flex:1;text-align:center;font-size:.95rem;"></span>
+        <button class="cal-btn today" onclick="irHoy()">Hoy</button>
+        <button class="cal-btn" onclick="cambiarSemana(1)">Semana siguiente →</button>
+      </div>
+
+      <!-- Leyenda -->
+      <div class="leyenda">
+        <div class="ley-item"><div class="ley-dot" style="background:#dbeafe;border-left:3px solid #1a6fbf;"></div>Presencial</div>
+        <div class="ley-item"><div class="ley-dot" style="background:#dcfce7;border-left:3px solid #17a589;"></div>Telemedicina</div>
+        <div class="ley-item"><div class="ley-dot" style="background:#fee2e2;border-left:3px solid #e74c3c;"></div>Urgente</div>
+      </div>
+
+      <!-- Grilla calendario -->
+      <div style="overflow-x:auto;">
+        <div class="semana-grid" id="cal-grid" style="min-width:600px;">
+          <!-- Generado por JS -->
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="/js/sighosp.js"></script>
+<script>
+if (!requireAuth(['MEDICO','ENFERMERO','ADMINISTRATIVO','ADMINISTRADOR'])) {}
+renderUserBar(); initSidebarToggle(); hideLoader();
+
+(async () => {
+    try {
+      const _d = await apiFetch('/dashboard/medico');
+      if (_d.modulosMenu) buildSidebar(_d.modulosMenu, '/agenda-medico.html');
+    } catch(e) {
+      const _n = document.getElementById('sidebar-nav');
+      if (_n) _n.innerHTML = '';
+    }
+  })();
+
+let semanaOffset = 0;
+let citasSemana = [];
+
+const HORAS = [];
+for (let h = 7; h <= 17; h++) { HORAS.push(`${String(h).padStart(2,'0')}:00`); }
+const DIAS = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+
+function getLunes() {
+  const hoy = new Date();
+  hoy.setDate(hoy.getDate() + semanaOffset * 7);
+  const d = hoy.getDay();
+  const lunes = new Date(hoy);
+  lunes.setDate(hoy.getDate() - (d === 0 ? 6 : d - 1));
+  lunes.setHours(0,0,0,0);
+  return lunes;
+}
+
+function toISO(d) { return d.toISOString().split('T')[0]; }
+
+async function cargarAgenda() {
+  const lunes = getLunes();
+  const fechaInicio = toISO(lunes);
+  const fechaFin = toISO(new Date(lunes.getTime() + 6*86400000));
+
+  document.getElementById('semana-label').textContent =
+    lunes.toLocaleDateString('es-CO',{day:'2-digit',month:'long'}) + ' – ' +
+    new Date(lunes.getTime()+6*86400000).toLocaleDateString('es-CO',{day:'2-digit',month:'long',year:'numeric'});
+
+  try {
+    const data = await apiFetch(`/citas/agenda-semana?fechaInicio=${fechaInicio}`);
+    citasSemana = data.citas || [];
+
+    document.getElementById('stat-total').textContent = data.totalCitas;
+    document.getElementById('stat-comp').textContent  = data.citasCompletadas;
+    document.getElementById('stat-pend').textContent  = data.citasPendientes;
+    document.getElementById('stat-canc').textContent  = data.citasCanceladas;
+
+    renderGrilla(lunes);
+  } catch(e) {
+    showAlert('alert-main', 'Error al cargar la agenda.', 'error');
+  }
+}
+
+function renderGrilla(lunes) {
+  const hoy = new Date(); hoy.setHours(0,0,0,0);
+  const grid = document.getElementById('cal-grid');
+  grid.innerHTML = '';
+
+  // Header vacío + días
+  grid.appendChild(crearCel('', true, false, 'hora-label'));
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(lunes.getTime() + i*86400000);
+    const esHoy = d.toDateString() === hoy.toDateString();
+    const div = document.createElement('div');
+    div.className = 'col-header' + (esHoy ? ' hoy' : '');
+    div.innerHTML = `<div>${DIAS[i]}</div><div style="font-size:.9rem;font-weight:800;">${d.getDate()}</div>`;
+    grid.appendChild(div);
+  }
+
+  // Filas por hora
+  HORAS.forEach(hora => {
+    // Etiqueta hora
+    const lbl = document.createElement('div');
+    lbl.className = 'hora-label';
+    lbl.textContent = hora;
+    grid.appendChild(lbl);
+
+    // Celdas de cada día
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(lunes.getTime() + i*86400000);
+      const fechaStr = toISO(d);
+      const cel = document.createElement('div');
+      cel.className = 'cel';
+
+      const citasAqui = citasSemana.filter(c =>
+        c.fechaCita === fechaStr && c.horaInicio === hora);
+
+      citasAqui.forEach(c => {
+        const div = document.createElement('div');
+        const esUrgente = c.prioridad === 'URGENTE';
+        const esTele = c.modalidad === 'TELEMEDICINA';
+        div.className = 'cita-bloque ' + (esUrgente ? 'urgente' : esTele ? 'telemedicina' : 'presencial');
+        div.textContent = c.nombrePaciente.split(' ')[0];
+        div.title = `${c.nombrePaciente} | ${c.motivoConsulta} | ${c.estado}`;
+        div.onclick = () => window.location.href = `/detalle-cita.html?id=${c.id}`;
+        cel.appendChild(div);
+      });
+
+      grid.appendChild(cel);
+    }
+  });
+}
+
+function crearCel(texto, esCabecera, esHoy, className) {
+  const div = document.createElement('div');
+  div.className = className || (esCabecera ? 'col-header' + (esHoy?' hoy':'') : 'hora-label');
+  div.textContent = texto;
+  return div;
+}
+
+function cambiarSemana(dir) { semanaOffset += dir; cargarAgenda(); }
+function irHoy() { semanaOffset = 0; cargarAgenda(); }
+
+cargarAgenda();
+</script>
+</body>
+</html>

@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agendar Cita – SIGHOSP</title>
+  <link rel="stylesheet" href="/css/sighosp.css">
+  <style>
+    .wizard-steps{display:flex;gap:0;margin-bottom:28px;}
+    .step{flex:1;text-align:center;padding:10px 4px;font-size:.8rem;font-weight:600;color:#94a3b8;border-bottom:3px solid #e2e8f0;position:relative;}
+    .step.active{color:#1a6fbf;border-bottom-color:#1a6fbf;}
+    .step.done{color:#27ae60;border-bottom-color:#27ae60;}
+    .step-num{display:block;font-size:1.1rem;margin-bottom:2px;}
+    .medico-card{background:#fff;border:1.5px solid #e2e8f0;border-radius:10px;padding:14px 16px;cursor:pointer;transition:border-color .2s,box-shadow .2s;margin-bottom:10px;display:flex;gap:14px;align-items:center;}
+    .medico-card:hover{border-color:#1a6fbf;box-shadow:0 2px 8px rgba(26,111,191,.15);}
+    .medico-card.selected{border-color:#1a6fbf;background:#e8f1fb;}
+    .medico-avatar{width:44px;height:44px;border-radius:50%;background:#1a6fbf;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1rem;flex-shrink:0;}
+    .slot-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px;margin-top:10px;}
+    .slot{padding:8px 4px;border:1.5px solid #e2e8f0;border-radius:7px;text-align:center;font-size:.82rem;font-weight:600;cursor:pointer;transition:all .15s;}
+    .slot:hover:not(.ocupado){border-color:#1a6fbf;background:#e8f1fb;color:#1a6fbf;}
+    .slot.selected{background:#1a6fbf;color:#fff;border-color:#1a6fbf;}
+    .slot.ocupado{background:#f1f5f9;color:#94a3b8;cursor:not-allowed;text-decoration:line-through;}
+    .calendar-nav{display:flex;align-items:center;gap:12px;margin-bottom:12px;}
+    .cal-btn{background:#f1f5f9;border:none;border-radius:6px;padding:6px 12px;cursor:pointer;font-weight:700;color:#475569;}
+    .cal-btn:hover{background:#e2e8f0;}
+    .resumen-box{background:#e8f1fb;border-radius:10px;padding:16px 18px;margin-bottom:16px;}
+    .resumen-row{display:flex;justify-content:space-between;padding:5px 0;font-size:.875rem;border-bottom:1px solid rgba(26,111,191,.1);}
+    .resumen-row:last-child{border-bottom:none;}
+    .resumen-label{color:#475569;font-weight:500;}
+    .resumen-value{color:#1e293b;font-weight:600;}
+    .panel{display:none;} .panel.active{display:block;}
+  </style>
+</head>
+<body>
+<div id="page-loader"><div class="spinner"></div><p>Cargando…</p></div>
+<div id="overlay" class="overlay"></div>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header"><div class="logo">SIGH<span>OSP</span></div><div class="app-sub">ClinicalCare S.A.S.</div></div>
+    <div class="sidebar-nav" id="sidebar-nav"></div>
+    <div class="sidebar-footer">
+      <div class="user-info"><div class="avatar" id="user-avatar">--</div><div><div class="user-name" id="user-name"></div><div class="user-role" id="user-role"></div></div></div>
+      <button class="btn-logout" onclick="Auth.logout()">🚪 Cerrar Sesión</button>
+    </div>
+  </aside>
+
+  <header class="topbar">
+    <button class="btn-menu" id="btn-menu">☰</button>
+    <div class="topbar-title">📅 Agendar Cita</div>
+    <div class="topbar-right">
+      <div class="avatar" id="topbar-avatar" style="width:32px;height:32px;font-size:.8rem;"></div>
+      <span id="topbar-username" style="font-size:.875rem;font-weight:600;color:#475569;"></span>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <div id="alert-main" class="alert"></div>
+
+    <!-- Pasos del wizard -->
+    <div class="wizard-steps">
+      <div class="step active" id="step-1"><span class="step-num">1</span>Especialidad y Médico</div>
+      <div class="step" id="step-2"><span class="step-num">2</span>Fecha y Hora</div>
+      <div class="step" id="step-3"><span class="step-num">3</span>Confirmar</div>
+    </div>
+
+    <!-- Panel 1: Especialidad + Médico (F-08) -->
+    <div class="panel active card" id="panel-1">
+      <div class="form-group">
+        <label for="sel-especialidad">Filtrar por especialidad</label>
+        <select id="sel-especialidad">
+          <option value="">— Todas las especialidades —</option>
+        </select>
+      </div>
+      <div id="lista-medicos"><div class="spinner"></div></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:16px;">
+        <button class="btn btn-primary" id="btn-paso2" disabled onclick="irPaso2()">Siguiente →</button>
+      </div>
+    </div>
+
+    <!-- Panel 2: Fecha y Hora (F-09) -->
+    <div class="panel card" id="panel-2">
+      <div class="calendar-nav">
+        <button class="cal-btn" onclick="cambiarSemana(-1)">← Anterior</button>
+        <span id="semana-label" style="font-weight:600;color:#1a6fbf;flex:1;text-align:center;"></span>
+        <button class="cal-btn" onclick="cambiarSemana(1)">Siguiente →</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:12px;" id="dias-semana"></div>
+      <div id="slots-container"><p style="color:#94a3b8;font-size:.875rem;">Selecciona un día para ver los horarios disponibles.</p></div>
+      <div class="form-group" style="margin-top:16px;">
+        <label for="sel-modalidad">Modalidad de atención</label>
+        <select id="sel-modalidad">
+          <option value="PRESENCIAL">🏥 Presencial</option>
+          <option value="TELEMEDICINA">🎥 Telemedicina</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="txt-motivo">Motivo de consulta *</label>
+        <input type="text" id="txt-motivo" placeholder="Describe brevemente el motivo de tu consulta (mínimo 5 caracteres)">
+        <span class="field-error" id="err-motivo"></span>
+      </div>
+      <div style="display:flex;gap:10px;justify-content:space-between;margin-top:16px;">
+        <button class="btn btn-secondary" onclick="irPaso1()">← Volver</button>
+        <button class="btn btn-primary" id="btn-paso3" disabled onclick="irPaso3()">Ver resumen →</button>
+      </div>
+    </div>
+
+    <!-- Panel 3: Confirmar -->
+    <div class="panel card" id="panel-3">
+      <h3 style="font-size:1rem;font-weight:700;margin-bottom:14px;">📋 Resumen de tu cita</h3>
+      <div class="resumen-box" id="resumen-cita"></div>
+      <div id="alert-confirm" class="alert"></div>
+      <div style="display:flex;gap:10px;justify-content:space-between;margin-top:16px;">
+        <button class="btn btn-secondary" onclick="irPaso2()">← Modificar</button>
+        <button class="btn btn-primary btn-lg" id="btn-confirmar" onclick="confirmarCita()">✅ Confirmar y Agendar</button>
+      </div>
+    </div>
+
+    <!-- Panel éxito -->
+    <div class="panel card" id="panel-exito" style="text-align:center;padding:40px 24px;">
+      <div style="font-size:3rem;margin-bottom:12px;">✅</div>
+      <h2 style="color:#27ae60;margin-bottom:8px;">¡Cita agendada exitosamente!</h2>
+      <p id="msg-exito" style="color:#475569;margin-bottom:20px;"></p>
+      <div id="codigo-confirmacion" style="background:#eafaf1;border-radius:10px;padding:14px;margin-bottom:20px;">
+        <p style="font-size:.8rem;color:#475569;margin-bottom:4px;">Código de confirmación</p>
+        <p id="txt-codigo" style="font-size:1.5rem;font-weight:800;color:#27ae60;letter-spacing:.1em;"></p>
+      </div>
+      <div style="font-size:.8rem;color:#94a3b8;margin-bottom:20px;" id="notif-sim"></div>
+      <div style="display:flex;gap:10px;justify-content:center;">
+        <a href="/mis-citas.html" class="btn btn-primary">Ver mis citas</a>
+        <a href="/dashboard-paciente.html" class="btn btn-secondary">Ir al dashboard</a>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="/js/sighosp.js"></script>
+<script>
+if (!requireAuth(['PACIENTE','ADMINISTRATIVO','ADMINISTRADOR'])) {}
+renderUserBar(); initSidebarToggle(); hideLoader();
+
+// Menú lateral del paciente
+(async () => {
+    try {
+      const _d = await apiFetch('/dashboard/paciente');
+      if (_d.modulosMenu) buildSidebar(_d.modulosMenu, '/agendar-cita.html');
+    } catch(e) {
+      const _n = document.getElementById('sidebar-nav');
+      if (_n) _n.innerHTML = '';
+    }
+  })();
+
+let medicoSeleccionado = null;
+let fechaSeleccionada = null;
+let horaSeleccionada = null;
+let semanaOffset = 0;
+
+// ---- Cargar especialidades y médicos (F-08) ----
+async function cargarEspecialidades() {
+  try {
+    const esp = await apiPublic('/citas/especialidades');
+    const sel = document.getElementById('sel-especialidad');
+    esp.forEach(e => {
+      const opt = document.createElement('option');
+      opt.value = e.valor; opt.textContent = e.nombre; sel.appendChild(opt);
+    });
+  } catch(e) {}
+}
+
+async function cargarMedicos(especialidad = '') {
+  document.getElementById('lista-medicos').innerHTML = '<div class="spinner"></div>';
+  try {
+    const url = '/citas/medicos' + (especialidad ? '?especialidad=' + especialidad : '');
+    const medicos = await apiPublic(url);
+    if (!medicos.length) {
+      document.getElementById('lista-medicos').innerHTML = '<p style="color:#94a3b8;">No hay médicos disponibles para esta especialidad.</p>';
+      return;
+    }
+    document.getElementById('lista-medicos').innerHTML = medicos.map(m => `
+      <div class="medico-card" id="mc-${m.id}" onclick="seleccionarMedico(${m.id}, '${m.nombreCompleto}', '${m.especialidadNombre}', ${m.duracionCitaMin}, ${m.aceptaTelemedicina})">
+        <div class="medico-avatar">${m.nombreCompleto.split(' ').map(w=>w[0]).join('').substring(0,2)}</div>
+        <div style="flex:1;">
+          <div style="font-weight:700;font-size:.9rem;">${m.nombreCompleto}</div>
+          <div style="font-size:.8rem;color:#1a6fbf;">${m.especialidadNombre}</div>
+          <div style="font-size:.75rem;color:#94a3b8;margin-top:2px;">Duración: ${m.duracionCitaMin} min ${m.aceptaTelemedicina ? '· 🎥 Telemedicina' : ''}</div>
+        </div>
+      </div>`).join('');
+  } catch(e) {
+    document.getElementById('lista-medicos').innerHTML = '<p style="color:#e74c3c;">Error cargando médicos.</p>';
+  }
+}
+
+function seleccionarMedico(id, nombre, especialidad, duracion, telemed) {
+  document.querySelectorAll('.medico-card').forEach(c => c.classList.remove('selected'));
+  document.getElementById('mc-' + id)?.classList.add('selected');
+  medicoSeleccionado = {id, nombre, especialidad, duracion, telemed};
+  document.getElementById('btn-paso2').disabled = false;
+  if (!telemed) {
+    document.getElementById('sel-modalidad').innerHTML = '<option value="PRESENCIAL">🏥 Presencial</option>';
+  } else {
+    document.getElementById('sel-modalidad').innerHTML = '<option value="PRESENCIAL">🏥 Presencial</option><option value="TELEMEDICINA">🎥 Telemedicina</option>';
+  }
+}
+
+document.getElementById('sel-especialidad').addEventListener('change', e => {
+  medicoSeleccionado = null;
+  document.getElementById('btn-paso2').disabled = true;
+  cargarMedicos(e.target.value);
+});
+
+// ---- Calendario semanal (F-09) ----
+function getSemanaActual() {
+  const hoy = new Date();
+  hoy.setDate(hoy.getDate() + semanaOffset * 7);
+  const dia = hoy.getDay();
+  const lunes = new Date(hoy);
+  lunes.setDate(hoy.getDate() - (dia === 0 ? 6 : dia - 1));
+  return lunes;
+}
+
+function renderCalendario() {
+  const lunes = getSemanaActual();
+  const dias = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+  const hoy = new Date(); hoy.setHours(0,0,0,0);
+
+  document.getElementById('semana-label').textContent =
+    lunes.toLocaleDateString('es-CO',{day:'2-digit',month:'long'}) + ' – ' +
+    new Date(lunes.getTime()+6*86400000).toLocaleDateString('es-CO',{day:'2-digit',month:'long',year:'numeric'});
+
+  const cont = document.getElementById('dias-semana');
+  cont.innerHTML = '';
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(lunes.getTime() + i * 86400000);
+    const pasado = d < hoy;
+    const seleccionado = fechaSeleccionada && fechaSeleccionada.toDateString() === d.toDateString();
+    const btn = document.createElement('button');
+    btn.style.cssText = `border:1.5px solid ${seleccionado?'#1a6fbf':pasado?'#e2e8f0':'#cbd5e1'};border-radius:8px;padding:8px 2px;cursor:${pasado?'not-allowed':'pointer'};background:${seleccionado?'#1a6fbf':pasado?'#f8fafc':'#fff'};color:${seleccionado?'#fff':pasado?'#94a3b8':'#1e293b'};font-size:.8rem;`;
+    btn.innerHTML = `<div style="font-weight:600;">${dias[i]}</div><div style="font-size:.9rem;font-weight:700;">${d.getDate()}</div>`;
+    if (!pasado) btn.onclick = () => seleccionarFecha(d);
+    cont.appendChild(btn);
+  }
+}
+
+async function seleccionarFecha(fecha) {
+  fechaSeleccionada = fecha;
+  horaSeleccionada = null;
+  document.getElementById('btn-paso3').disabled = true;
+  renderCalendario();
+  const fechaStr = fecha.toISOString().split('T')[0];
+  document.getElementById('slots-container').innerHTML = '<div class="spinner"></div>';
+  try {
+    const slots = await apiPublic(`/citas/slots?medicoId=${medicoSeleccionado.id}&fecha=${fechaStr}`);
+    if (!slots.length) {
+      document.getElementById('slots-container').innerHTML = '<p style="color:#94a3b8;font-size:.875rem;">No hay horarios disponibles este día.</p>';
+      return;
+    }
+    document.getElementById('slots-container').innerHTML = `
+      <p style="font-size:.82rem;color:#475569;margin-bottom:6px;">Horarios disponibles para el ${fecha.toLocaleDateString('es-CO',{weekday:'long',day:'2-digit',month:'long'})}:</p>
+      <div class="slot-grid">${slots.map(s => `
+        <div class="slot ${!s.disponible?'ocupado':''}" id="slot-${s.horaInicio}" onclick="${s.disponible?`seleccionarSlot('${s.horaInicio}','${s.horaFin}')`:''}">${s.horaInicio}</div>`
+      ).join('')}</div>`;
+  } catch(e) {
+    document.getElementById('slots-container').innerHTML = '<p style="color:#e74c3c;">Error cargando horarios.</p>';
+  }
+}
+
+function seleccionarSlot(inicio, fin) {
+  horaSeleccionada = {inicio, fin};
+  document.querySelectorAll('.slot').forEach(s => s.classList.remove('selected'));
+  document.getElementById('slot-' + inicio)?.classList.add('selected');
+  validarPaso2();
+}
+
+function validarPaso2() {
+  const motivo = document.getElementById('txt-motivo').value.trim();
+  const ok = fechaSeleccionada && horaSeleccionada && motivo.length >= 5;
+  document.getElementById('btn-paso3').disabled = !ok;
+  if (motivo.length > 0 && motivo.length < 5) showFieldError('motivo', 'Mínimo 5 caracteres.');
+  else { const e = document.getElementById('err-motivo'); if(e){e.classList.remove('show');} }
+}
+
+document.getElementById('txt-motivo').addEventListener('input', validarPaso2);
+
+function cambiarSemana(dir) { semanaOffset += dir; renderCalendario(); }
+
+// ---- Pasos wizard ----
+function activarPanel(n) {
+  document.querySelectorAll('.panel').forEach((p,i) => p.classList.toggle('active', i === n-1));
+  for(let i=1;i<=3;i++){
+    const s = document.getElementById('step-'+i);
+    if(i<n) s.className='step done';
+    else if(i===n) s.className='step active';
+    else s.className='step';
+  }
+  window.scrollTo(0,0);
+}
+
+function irPaso1() { activarPanel(1); }
+function irPaso2() { activarPanel(2); semanaOffset=0; renderCalendario(); }
+function irPaso3() {
+  const motivo = document.getElementById('txt-motivo').value.trim();
+  if (motivo.length < 5) { showFieldError('motivo','Mínimo 5 caracteres.'); return; }
+  const modalidad = document.getElementById('sel-modalidad').value;
+  const fecha = fechaSeleccionada.toLocaleDateString('es-CO',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
+  document.getElementById('resumen-cita').innerHTML = `
+    <div class="resumen-row"><span class="resumen-label">Médico</span><span class="resumen-value">${medicoSeleccionado.nombre}</span></div>
+    <div class="resumen-row"><span class="resumen-label">Especialidad</span><span class="resumen-value">${medicoSeleccionado.especialidad}</span></div>
+    <div class="resumen-row"><span class="resumen-label">Fecha</span><span class="resumen-value">${fecha}</span></div>
+    <div class="resumen-row"><span class="resumen-label">Hora</span><span class="resumen-value">${horaSeleccionada.inicio} – ${horaSeleccionada.fin}</span></div>
+    <div class="resumen-row"><span class="resumen-label">Modalidad</span><span class="resumen-value">${modalidad === 'TELEMEDICINA' ? '🎥 Telemedicina' : '🏥 Presencial'}</span></div>
+    <div class="resumen-row"><span class="resumen-label">Motivo</span><span class="resumen-value">${motivo}</span></div>`;
+  activarPanel(3);
+}
+
+async function confirmarCita() {
+  setLoading('btn-confirmar', true, '⏳ Agendando…');
+  hideAlert('alert-confirm');
+  try {
+    const data = await apiFetch('/citas/agendar', {
+      method: 'POST',
+      body: JSON.stringify({
+        medicoId: medicoSeleccionado.id,
+        fechaCita: fechaSeleccionada.toISOString().split('T')[0],
+        horaInicio: horaSeleccionada.inicio,
+        modalidad: document.getElementById('sel-modalidad').value,
+        motivoConsulta: document.getElementById('txt-motivo').value.trim(),
+        prioridad: 'NORMAL'
+      })
+    });
+    document.getElementById('txt-codigo').textContent = data.codigoConfirmacion;
+    document.getElementById('msg-exito').textContent = data.mensaje;
+    document.getElementById('notif-sim').innerHTML = `<small>📧 ${data.notificacionSimulada}</small>`;
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.getElementById('panel-exito').classList.add('active');
+  } catch(err) {
+    showAlert('alert-confirm', err.mensaje || 'Error al agendar la cita.', 'error');
+  } finally {
+    setLoading('btn-confirmar', false, '✅ Confirmar y Agendar');
+  }
+}
+
+cargarEspecialidades();
+cargarMedicos();
+</script>
+</body>
+</html>

@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Médico – SIGHOSP ClinicalCare</title>
+  <link rel="stylesheet" href="/css/sighosp.css">
+</head>
+<body>
+
+<div id="page-loader">
+  <div class="spinner"></div>
+  <p>Cargando SIGHOSP…</p>
+</div>
+
+<div id="overlay" class="overlay"></div>
+
+<div class="layout">
+
+  <!-- F-06: Menú Lateral -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">SIGH<span>OSP</span></div>
+      <div class="app-sub">ClinicalCare S.A.S.</div>
+    </div>
+    <div class="sidebar-nav" id="sidebar-nav">
+      <div class="spinner" style="width:24px;height:24px;margin:20px auto;"></div>
+    </div>
+    <div class="sidebar-footer">
+      <div class="user-info">
+        <div class="avatar" id="user-avatar">--</div>
+        <div>
+          <div class="user-name" id="user-name">Cargando…</div>
+          <div class="user-role" id="user-role"></div>
+        </div>
+      </div>
+      <button class="btn-logout" onclick="Auth.logout()">🚪 Cerrar Sesión</button>
+    </div>
+  </aside>
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <button class="btn-menu" id="btn-menu">☰</button>
+    <div class="topbar-title">🩺 Dashboard Médico</div>
+    <div class="topbar-right">
+      <div class="avatar" id="topbar-avatar" style="width:32px;height:32px;font-size:.8rem;">--</div>
+      <span id="topbar-username" style="font-size:.875rem;font-weight:600;color:#475569;"></span>
+    </div>
+  </header>
+
+  <main class="main-content">
+
+    <div id="alert-dash" class="alert" style="margin-bottom:16px;"></div>
+
+    <!-- Bienvenida -->
+    <div style="margin-bottom:22px;">
+      <h2 style="font-size:1.3rem;font-weight:800;" id="bienvenida">Hola, Dr.…</h2>
+      <p style="color:#94a3b8;font-size:.875rem;" id="fecha-hoy"></p>
+    </div>
+
+    <!-- F-05: Stats del día -->
+    <div class="stats-row" id="stats-row">
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#e8f1fb;">📋</div>
+        <div class="stat-value" id="stat-total">--</div>
+        <div class="stat-label">Citas Hoy</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#eafaf1;">✅</div>
+        <div class="stat-value" id="stat-comp">--</div>
+        <div class="stat-label">Completadas</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#fef9e7;">⏳</div>
+        <div class="stat-value" id="stat-pend">--</div>
+        <div class="stat-label">Pendientes</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#fdecea;">🔔</div>
+        <div class="stat-value" id="stat-alerts">--</div>
+        <div class="stat-label">Alertas Activas</div>
+      </div>
+    </div>
+
+    <!-- Grid principal -->
+    <div class="dashboard-grid two-col">
+
+      <!-- Columna izquierda: Citas del día -->
+      <div class="card">
+        <div class="card-title">📋 Citas del Día</div>
+        <div class="table-wrap">
+          <table id="tabla-citas">
+            <thead>
+              <tr>
+                <th>Hora</th>
+                <th>Paciente</th>
+                <th>Motivo</th>
+                <th>Tipo</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody id="body-citas">
+              <tr><td colspan="5" style="text-align:center;padding:20px;">
+                <div class="spinner"></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Columna derecha: Alertas + Espera -->
+      <div style="display:flex;flex-direction:column;gap:20px;">
+
+        <!-- Alertas Clínicas Activas -->
+        <div class="card">
+          <div class="card-title">🔔 Alertas Clínicas Activas</div>
+          <div id="lista-alertas">
+            <div class="spinner"></div>
+          </div>
+        </div>
+
+        <!-- Pacientes en Espera -->
+        <div class="card">
+          <div class="card-title">⏳ Pacientes en Espera</div>
+          <div id="lista-espera">
+            <div class="spinner"></div>
+          </div>
+        </div>
+
+      </div>
+    </div><!-- .dashboard-grid -->
+
+  </main>
+</div>
+
+<script src="/js/sighosp.js"></script>
+<script>
+  // F-07: Protección de ruta – roles con acceso al dashboard médico
+  const rolesValidos = ['MEDICO','ENFERMERO','ADMINISTRATIVO','FARMACEUTICO','LABORATORISTA','AUDITOR_MEDICO','ADMINISTRADOR'];
+  if (!requireAuth(rolesValidos)) { /* redirige */ }
+
+  renderUserBar();
+  initSidebarToggle();
+  hideLoader();
+
+  const u = Auth.user();
+  const primerNombre = u.nombre.split(' ')[0];
+  const esDoc = ['MEDICO','ENFERMERO'].includes(u.rol);
+  document.getElementById('bienvenida').textContent = `Hola, ${esDoc ? 'Dr./Dra. ' : ''}${primerNombre} 👋`;
+
+  // Fecha actual
+  const hoy = new Date();
+  document.getElementById('fecha-hoy').textContent =
+    hoy.toLocaleDateString('es-CO', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+
+  const estadoBadge = {
+    COMPLETADA: 'badge-success', EN_ATENCION: 'badge-info',
+    PENDIENTE: 'badge-warning', CANCELADA: 'badge-danger'
+  };
+
+  async function cargarDashboard() {
+    try {
+      // Determinar endpoint según rol
+      const endpoint = u.rol === 'MEDICO' || u.rol === 'ENFERMERO'
+        ? '/dashboard/medico'
+        : '/dashboard/administrativo';
+
+      const data = await apiFetch(endpoint);
+
+      // F-06: Menú lateral
+      if (data.modulosMenu) buildSidebar(data.modulosMenu, '/dashboard-medico.html');
+
+      // Stats
+      if (data.totalCitasHoy !== undefined) {
+        document.getElementById('stat-total').textContent  = data.totalCitasHoy;
+        document.getElementById('stat-comp').textContent   = data.citasCompletadas;
+        document.getElementById('stat-pend').textContent   = data.citasPendientes;
+        document.getElementById('stat-alerts').textContent = (data.alertasClinicas || []).length;
+      }
+
+      // Tabla de citas
+      if (data.citasDelDia && data.citasDelDia.length > 0) {
+        document.getElementById('body-citas').innerHTML = data.citasDelDia.map(c => `
+          <tr>
+            <td><strong>${c.hora}</strong></td>
+            <td>${c.paciente}</td>
+            <td style="max-width:160px;white-space:normal;">${c.motivoConsulta || c.motivoCconsulta || ''}</td>
+            <td><span class="badge ${c.modalidad === 'TELEMEDICINA' ? 'badge-info' : 'badge-gray'}">${c.modalidad}</span></td>
+            <td><span class="badge ${estadoBadge[c.estado] || 'badge-gray'}">${c.estado}</span></td>
+          </tr>`).join('');
+      } else {
+        document.getElementById('body-citas').innerHTML =
+          '<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:20px;">No hay citas registradas para hoy.</td></tr>';
+      }
+
+      // Alertas clínicas
+      const alertas = data.alertasClinicas || [];
+      document.getElementById('lista-alertas').innerHTML = alertas.length > 0
+        ? alertas.map(a => `
+          <div class="alert-item">
+            <div class="alert-dot ${a.severidad.toLowerCase()}"></div>
+            <div>
+              <div class="alert-info-text">${a.paciente}</div>
+              <div class="alert-info-sub">${a.descripcion}</div>
+              <div style="margin-top:4px;">
+                <span class="badge ${a.severidad === 'ALTA' ? 'badge-danger' : a.severidad === 'MEDIA' ? 'badge-warning' : 'badge-success'}">${a.severidad}</span>
+                <span style="font-size:.72rem;color:#94a3b8;margin-left:6px;">${a.hora}</span>
+              </div>
+            </div>
+          </div>`).join('')
+        : '<p style="color:#94a3b8;font-size:.875rem;">✅ No hay alertas activas.</p>';
+
+      // Pacientes en espera
+      const espera = data.pacientesEnEspera || [];
+      document.getElementById('lista-espera').innerHTML = espera.length > 0
+        ? espera.map(p => `
+          <div class="alert-item">
+            <div style="width:36px;height:36px;border-radius:50%;background:#e8f1fb;color:#1a6fbf;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;">
+              ${p.nombre.split(' ').map(w=>w[0]).join('').substring(0,2)}
+            </div>
+            <div>
+              <div class="alert-info-text">${p.nombre}</div>
+              <div class="alert-info-sub">${p.motivoConsulta}</div>
+              <div class="alert-info-sub">⏱ Espera: ${p.tiempoEspera}</div>
+            </div>
+          </div>`).join('')
+        : '<p style="color:#94a3b8;font-size:.875rem;">No hay pacientes en espera.</p>';
+
+    } catch(err) {
+      if (err.status === 403) {
+        // Puede ser otro rol → cargar menú simple
+        document.getElementById('sidebar-nav').innerHTML = '';
+        document.getElementById('body-citas').innerHTML =
+          '<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:20px;">Cargando datos según tu rol…</td></tr>';
+        showAlert('alert-dash', 'Acceso limitado para tu rol. Contacta al administrador.', 'warning');
+      } else {
+        showAlert('alert-dash', 'Error al cargar los datos. Intenta recargar.', 'error');
+      }
+    }
+  }
+
+  cargarDashboard();
+</script>
+</body>
+</html>

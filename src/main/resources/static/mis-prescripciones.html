@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mis Medicamentos – SIGHOSP</title>
+  <link rel="stylesheet" href="/css/sighosp.css">
+  <style>
+    .rx-card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;margin-bottom:10px;box-shadow:0 1px 4px rgba(0,0,0,.05);}
+    .rx-card-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;}
+    .rx-codigo{font-size:.78rem;font-weight:700;color:#1a6fbf;letter-spacing:.05em;}
+    .rx-fecha{font-size:.75rem;color:#94a3b8;}
+    .rx-diag{font-size:.8rem;color:#475569;margin-bottom:8px;}
+    .med-lista-item{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-bottom:1px solid #f8fafc;}
+    .med-lista-item:last-child{border-bottom:none;}
+    .med-pill{width:28px;height:28px;background:#e8f1fb;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.9rem;flex-shrink:0;}
+    .med-nombre{font-size:.875rem;font-weight:600;}
+    .med-detalle{font-size:.78rem;color:#475569;margin-top:1px;}
+    @media print {
+      .sidebar,.topbar,.no-print{display:none!important;}
+      .main-content{margin:0!important;padding:8px!important;}
+    }
+  </style>
+</head>
+<body>
+<div id="page-loader"><div class="spinner"></div><p>Cargando medicamentos…</p></div>
+<div id="overlay" class="overlay"></div>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header"><div class="logo">SIGH<span>OSP</span></div><div class="app-sub">ClinicalCare S.A.S.</div></div>
+    <div class="sidebar-nav" id="sidebar-nav"></div>
+    <div class="sidebar-footer">
+      <div class="user-info"><div class="avatar" id="user-avatar">--</div><div><div class="user-name" id="user-name"></div><div class="user-role" id="user-role"></div></div></div>
+      <button class="btn-logout" onclick="Auth.logout()">🚪 Cerrar Sesión</button>
+    </div>
+  </aside>
+
+  <header class="topbar">
+    <button class="btn-menu" id="btn-menu">☰</button>
+    <div class="topbar-title">💊 Mis Medicamentos</div>
+    <div class="topbar-right">
+      <button class="btn btn-secondary no-print" style="padding:6px 12px;font-size:.82rem;" onclick="window.print()">🖨️ Imprimir</button>
+      <div class="avatar" id="topbar-avatar" style="width:32px;height:32px;font-size:.8rem;"></div>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <div id="alert-main" class="alert"></div>
+
+    <!-- Stats -->
+    <div class="stats-row" style="margin-bottom:20px;">
+      <div class="stat-card"><div class="stat-icon" style="background:#e8f1fb;">📋</div><div class="stat-value" id="stat-total">-</div><div class="stat-label">Prescripciones</div></div>
+      <div class="stat-card"><div class="stat-icon" style="background:#eafaf1;">✅</div><div class="stat-value" id="stat-activas">-</div><div class="stat-label">Activas</div></div>
+      <div class="stat-card"><div class="stat-icon" style="background:#e8f1fb;">💊</div><div class="stat-value" id="stat-meds">-</div><div class="stat-label">Medicamentos</div></div>
+    </div>
+
+    <!-- Filtros -->
+    <div class="filtros no-print" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+      <button class="filtro-btn active" data-f="TODAS" onclick="filtrar(this)">Todas</button>
+      <button class="filtro-btn" data-f="ACTIVA" onclick="filtrar(this)">Activas</button>
+      <button class="filtro-btn" data-f="DISPENSADA" onclick="filtrar(this)">Dispensadas</button>
+      <button class="filtro-btn" data-f="VENCIDA" onclick="filtrar(this)">Vencidas</button>
+    </div>
+
+    <div id="lista-prescripciones"><div class="spinner"></div></div>
+  </main>
+</div>
+
+<script src="/js/sighosp.js"></script>
+<script>
+if (!requireAuth(['PACIENTE'])) {}
+renderUserBar(); initSidebarToggle();
+
+(async () => {
+    try {
+      const _d = await apiFetch('/dashboard/paciente');
+      if (_d.modulosMenu) buildSidebar(_d.modulosMenu, '/mis-prescripciones.html');
+    } catch(e) {
+      const _n = document.getElementById('sidebar-nav');
+      if (_n) _n.innerHTML = '';
+    }
+  })();
+
+const estadoBadge = {ACTIVA:'badge-success',DISPENSADA:'badge-info',VENCIDA:'badge-gray',ANULADA:'badge-danger'};
+let todasRx = [];
+
+async function cargar() {
+  try {
+    todasRx = await apiFetch('/hce/mis-prescripciones');
+    const activas = todasRx.filter(r => r.estado === 'ACTIVA');
+    const totalMeds = todasRx.reduce((s,r) => s + r.medicamentos.length, 0);
+    document.getElementById('stat-total').textContent   = todasRx.length;
+    document.getElementById('stat-activas').textContent = activas.length;
+    document.getElementById('stat-meds').textContent    = totalMeds;
+    renderLista(todasRx);
+  } catch(e) {
+    showAlert('alert-main','Error al cargar las prescripciones.','error');
+    document.getElementById('lista-prescripciones').innerHTML = '';
+  }
+  hideLoader();
+}
+
+function renderLista(lista) {
+  const cont = document.getElementById('lista-prescripciones');
+  if (!lista.length) {
+    cont.innerHTML = `<div style="text-align:center;padding:40px;color:#94a3b8;"><div style="font-size:3rem;margin-bottom:12px;">💊</div><p>No tienes prescripciones en esta categoría.</p></div>`;
+    return;
+  }
+  cont.innerHTML = lista.map(rx => `
+    <div class="rx-card">
+      <div class="rx-card-header">
+        <div>
+          <div class="rx-codigo">Rx ${rx.codigoPrescripcion}</div>
+          <div class="rx-fecha">📅 ${rx.fechaEmision} · Dr./Dra. ${rx.nombreMedico}</div>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <span class="badge ${estadoBadge[rx.estado]||'badge-gray'}">${rx.estado}</span>
+          <a href="/prescripcion.html?id=${rx.id}" style="font-size:.75rem;color:#1a6fbf;white-space:nowrap;">Ver detalle →</a>
+        </div>
+      </div>
+      ${rx.diagnosticoReferencia ? `<div class="rx-diag">🔖 ${rx.diagnosticoReferencia}</div>` : ''}
+      <div>
+        ${rx.medicamentos.map(m => `
+          <div class="med-lista-item">
+            <div class="med-pill">💊</div>
+            <div>
+              <div class="med-nombre">${m.nombreMedicamento} ${m.concentracion||''}</div>
+              <div class="med-detalle">${m.dosis} · ${m.viaAdministracion} · ${m.frecuencia} · ${m.duracion}</div>
+              ${m.indicacionesEspeciales ? `<div class="med-detalle" style="color:#94a3b8;">💡 ${m.indicacionesEspeciales}</div>` : ''}
+            </div>
+          </div>`).join('')}
+      </div>
+      ${rx.observacionesGenerales ? `<div style="font-size:.78rem;color:#94a3b8;margin-top:8px;padding-top:8px;border-top:1px solid #f1f5f9;">📌 ${rx.observacionesGenerales}</div>` : ''}
+    </div>`).join('');
+}
+
+function filtrar(btn) {
+  document.querySelectorAll('.filtro-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const f = btn.dataset.f;
+  renderLista(f === 'TODAS' ? todasRx : todasRx.filter(r => r.estado === f));
+}
+
+cargar();
+</script>
+</body>
+</html>

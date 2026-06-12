@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Registro de Usuario – SIGHOSP ClinicalCare</title>
+  <link rel="stylesheet" href="/css/sighosp.css">
+</head>
+<body>
+
+<div class="auth-wrapper">
+  <div class="auth-box wide">
+
+    <div class="auth-logo">
+      <div class="logo-icon">🏥</div>
+      <h1>SIGHOSP</h1>
+      <p>Crear cuenta nueva</p>
+    </div>
+
+    <div id="alert-reg" class="alert"></div>
+
+    <form id="form-registro" novalidate>
+      <div class="form-grid">
+
+        <!-- Nombre completo (columna completa) -->
+        <div class="form-group" style="grid-column: span 2;">
+          <label for="nombreCompleto">Nombre completo *</label>
+          <input type="text" id="nombreCompleto" placeholder="Ej: Ana María Torres Gómez">
+          <span class="field-error" id="err-nombreCompleto"></span>
+        </div>
+
+        <!-- Tipo doc -->
+        <div class="form-group">
+          <label for="tipoDocumento">Tipo documento *</label>
+          <select id="tipoDocumento">
+            <option value="">-- Selecciona --</option>
+            <option value="CC">Cédula de Ciudadanía</option>
+            <option value="CE">Cédula de Extranjería</option>
+            <option value="TI">Tarjeta de Identidad</option>
+            <option value="PP">Pasaporte</option>
+          </select>
+          <span class="field-error" id="err-tipoDocumento"></span>
+        </div>
+
+        <!-- Número doc -->
+        <div class="form-group">
+          <label for="numeroDocumento">Número de documento *</label>
+          <input type="text" id="numeroDocumento" placeholder="Ej: 1098765432">
+          <span class="field-error" id="err-numeroDocumento"></span>
+        </div>
+
+        <!-- Correo -->
+        <div class="form-group">
+          <label for="correo">Correo electrónico *</label>
+          <input type="email" id="correo" placeholder="correo@ejemplo.com">
+          <span class="field-error" id="err-correo"></span>
+        </div>
+
+        <!-- Teléfono -->
+        <div class="form-group">
+          <label for="telefono">Teléfono *</label>
+          <input type="tel" id="telefono" placeholder="Ej: 3001234567">
+          <span class="field-error" id="err-telefono"></span>
+        </div>
+
+        <!-- Rol -->
+        <div class="form-group" style="grid-column: span 2;">
+          <label for="rol">Rol en el sistema *</label>
+          <select id="rol">
+            <option value="">-- Selecciona tu rol --</option>
+          </select>
+          <span class="field-error" id="err-rol"></span>
+        </div>
+
+        <!-- Contraseña -->
+        <div class="form-group">
+          <label for="password">Contraseña *</label>
+          <input type="password" id="password" placeholder="Mínimo 8 chars, 1 mayúscula, 1 número">
+          <span class="field-error" id="err-password"></span>
+        </div>
+
+        <!-- Confirmar contraseña -->
+        <div class="form-group">
+          <label for="confirmPassword">Confirmar contraseña *</label>
+          <input type="password" id="confirmPassword" placeholder="Repite tu contraseña">
+          <span class="field-error" id="err-confirmPassword"></span>
+        </div>
+
+      </div><!-- .form-grid -->
+
+      <button type="submit" class="btn btn-primary btn-full btn-lg" id="btn-registro">
+        Crear Cuenta
+      </button>
+    </form>
+
+    <div class="auth-footer">
+      ¿Ya tienes cuenta? <a href="/login.html">Inicia sesión</a>
+    </div>
+  </div>
+</div>
+
+<script src="/js/sighosp.js"></script>
+<script>
+  // Si ya está logueado, redirigir
+  if (Auth.loggedIn()) redirectByRole(Auth.user().rol);
+
+  // Cargar roles desde la API (F-02)
+  async function cargarRoles() {
+    try {
+      const roles = await apiPublic('/auth/roles');
+      const sel = document.getElementById('rol');
+      roles.forEach(r => {
+        const opt = document.createElement('option');
+        opt.value = r.valor;
+        opt.textContent = r.etiqueta;
+        sel.appendChild(opt);
+      });
+    } catch(e) {
+      // fallback estático
+      const opts = [
+        ['PACIENTE','Paciente'],['MEDICO','Médico Tratante'],
+        ['ENFERMERO','Enfermero/a'],['ADMINISTRATIVO','Personal Administrativo']
+      ];
+      const sel = document.getElementById('rol');
+      opts.forEach(([v,l]) => { const o = document.createElement('option'); o.value=v; o.textContent=l; sel.appendChild(o); });
+    }
+  }
+  cargarRoles();
+
+  // Validaciones en tiempo real (F-02)
+  const validations = {
+    nombreCompleto: v => v.length < 3 ? 'Mínimo 3 caracteres.' : '',
+    tipoDocumento: v => !v ? 'Selecciona el tipo de documento.' : '',
+    numeroDocumento: v => v.length < 5 ? 'Mínimo 5 caracteres.' : '',
+    correo: v => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? 'Formato de correo inválido.' : '',
+    telefono: v => !/^[0-9+\-\s]{7,15}$/.test(v) ? 'Teléfono inválido (7-15 dígitos).' : '',
+    rol: v => !v ? 'Selecciona un rol.' : '',
+    password: v => !/^(?=.*[A-Z])(?=.*[0-9]).{8,}$/.test(v) ? 'Mínimo 8 caracteres, 1 mayúscula y 1 número.' : '',
+    confirmPassword: v => v !== document.getElementById('password').value ? 'Las contraseñas no coinciden.' : ''
+  };
+
+  Object.keys(validations).forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', () => {
+      const msg = validations[id](el.value.trim());
+      const errEl = document.getElementById('err-' + id);
+      if (msg) { if(errEl){errEl.textContent=msg; errEl.classList.add('show');} el.classList.add('error'); }
+      else { if(errEl){errEl.classList.remove('show'); errEl.textContent='';} el.classList.remove('error'); }
+    });
+  });
+
+  document.getElementById('form-registro').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearFieldErrors();
+    hideAlert('alert-reg');
+    let ok = true;
+
+    Object.keys(validations).forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const msg = validations[id](el.value.trim());
+      if (msg) { showFieldError(id, msg); ok = false; }
+    });
+    if (!ok) return;
+
+    setLoading('btn-registro', true, 'Creando cuenta…');
+    try {
+      await apiPublic('/auth/registro', {
+        method: 'POST',
+        body: JSON.stringify({
+          nombreCompleto: document.getElementById('nombreCompleto').value.trim(),
+          tipoDocumento:  document.getElementById('tipoDocumento').value,
+          numeroDocumento: document.getElementById('numeroDocumento').value.trim(),
+          correo:    document.getElementById('correo').value.trim(),
+          telefono:  document.getElementById('telefono').value.trim(),
+          rol:       document.getElementById('rol').value,
+          password:  document.getElementById('password').value
+        })
+      });
+      showAlert('alert-reg', '¡Cuenta creada exitosamente! Redirigiendo al login…', 'success');
+      setTimeout(() => window.location.href = '/login.html', 2000);
+    } catch (err) {
+      const msg = err.mensaje || (err.campos ? Object.values(err.campos).join(' ') : 'Error al crear la cuenta.');
+      showAlert('alert-reg', msg, 'error');
+    } finally {
+      setLoading('btn-registro', false, 'Crear Cuenta');
+    }
+  });
+</script>
+</body>
+</html>

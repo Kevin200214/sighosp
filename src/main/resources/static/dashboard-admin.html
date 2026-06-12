@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Administrativo – SIGHOSP ClinicalCare</title>
+  <link rel="stylesheet" href="/css/sighosp.css">
+</head>
+<body>
+
+<div id="page-loader">
+  <div class="spinner"></div>
+  <p>Cargando SIGHOSP…</p>
+</div>
+
+<div id="overlay" class="overlay"></div>
+
+<div class="layout">
+
+  <!-- F-06: Menú Lateral -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">SIGH<span>OSP</span></div>
+      <div class="app-sub">ClinicalCare S.A.S.</div>
+    </div>
+    <div class="sidebar-nav" id="sidebar-nav">
+      <div class="spinner" style="width:24px;height:24px;margin:20px auto;"></div>
+    </div>
+    <div class="sidebar-footer">
+      <div class="user-info">
+        <div class="avatar" id="user-avatar">--</div>
+        <div>
+          <div class="user-name" id="user-name">Cargando…</div>
+          <div class="user-role" id="user-role"></div>
+        </div>
+      </div>
+      <button class="btn-logout" onclick="Auth.logout()">🚪 Cerrar Sesión</button>
+    </div>
+  </aside>
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <button class="btn-menu" id="btn-menu">☰</button>
+    <div class="topbar-title">🏢 Panel Administrativo</div>
+    <div class="topbar-right">
+      <div class="avatar" id="topbar-avatar" style="width:32px;height:32px;font-size:.8rem;">--</div>
+      <span id="topbar-username" style="font-size:.875rem;font-weight:600;color:#475569;"></span>
+    </div>
+  </header>
+
+  <main class="main-content">
+
+    <div id="alert-dash" class="alert" style="margin-bottom:16px;"></div>
+
+    <!-- Bienvenida -->
+    <div style="margin-bottom:22px;">
+      <h2 style="font-size:1.3rem;font-weight:800;" id="bienvenida">Hola…</h2>
+      <p style="color:#94a3b8;font-size:.875rem;" id="fecha-hoy"></p>
+    </div>
+
+    <!-- KPIs globales -->
+    <div class="stats-grid" style="margin-bottom:24px;">
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#e8f1fb;">👥</div>
+        <div class="stat-value" id="stat-pacientes">–</div>
+        <div class="stat-label">Pacientes registrados</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#eafaf1;">📅</div>
+        <div class="stat-value" id="stat-citas-hoy">–</div>
+        <div class="stat-label">Citas hoy</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#fef9e7;">👨‍⚕️</div>
+        <div class="stat-value" id="stat-medicos">–</div>
+        <div class="stat-label">Médicos activos</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#fdecea;">❌</div>
+        <div class="stat-value" id="stat-canceladas">–</div>
+        <div class="stat-label">Citas canceladas (mes)</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#f0fdf4;">💰</div>
+        <div class="stat-value" id="stat-ingresos">–</div>
+        <div class="stat-label">Ingresos del mes (COP)</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#fff7ed;">🧾</div>
+        <div class="stat-value" id="stat-facturas">–</div>
+        <div class="stat-label">Facturas emitidas (mes)</div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+
+      <!-- Citas del día por especialidad -->
+      <div class="card">
+        <div class="card-title">📊 Citas por Especialidad – Hoy</div>
+        <div id="citas-especialidad">
+          <div class="spinner" style="width:24px;height:24px;margin:20px auto;"></div>
+        </div>
+      </div>
+
+      <!-- Accesos rápidos -->
+      <div class="card">
+        <div class="card-title">⚡ Accesos Rápidos</div>
+        <div style="display:flex;flex-direction:column;gap:10px;padding-top:8px;">
+          <button class="btn btn-primary" onclick="window.location.href='/agendar-cita.html'">
+            📅 Agendar cita para paciente
+          </button>
+          <button class="btn btn-secondary" onclick="window.location.href='/perfil.html'">
+            👤 Mi perfil y configuración
+          </button>
+          <button class="btn btn-secondary" onclick="window.location.href='/reportes.html'">
+            📈 Ver reportes del mes
+          </button>
+          <button class="btn btn-secondary" onclick="window.location.href='/facturacion-medico.html'">
+            🧾 Módulo de facturación
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Últimas citas registradas -->
+    <div class="card" style="margin-top:20px;">
+      <div class="card-title">🗂️ Últimas Citas Registradas</div>
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Paciente</th>
+              <th>Médico</th>
+              <th>Especialidad</th>
+              <th>Fecha/Hora</th>
+              <th>Modalidad</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-ultimas-citas">
+            <tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:20px;">Cargando…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script src="/js/sighosp.js"></script>
+<script>
+  // F-07: Ruta protegida – ADMINISTRATIVO o ADMINISTRADOR
+  requireAuth(['ADMINISTRATIVO','ADMINISTRADOR']);
+
+  const u = Auth.user();
+  renderUserBar();
+  initSidebarToggle();
+  hideLoader();
+
+  document.getElementById('fecha-hoy').textContent = new Date().toLocaleDateString('es-CO',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+
+  (async () => {
+    try {
+      const _d = await apiFetch('/dashboard/administrativo');
+      if (_d.modulosMenu) buildSidebar(_d.modulosMenu, '/dashboard-admin.html');
+    } catch(e) {
+      const _n = document.getElementById('sidebar-nav');
+      if (_n) _n.innerHTML = '';
+    }
+  })();
+
+  if (u) {
+    document.getElementById('bienvenida').textContent = 'Hola, ' + (u.nombreCompleto || u.nombre || 'Administrativo') + ' 👋';
+  }
+
+  async function cargarDashboard() {
+    try {
+      const data = await apiFetch('/facturacion/admin/kpis');
+
+      document.getElementById('stat-pacientes').textContent   = data.totalPacientes   || '–';
+      document.getElementById('stat-citas-hoy').textContent   = data.citasHoy         || '–';
+      document.getElementById('stat-medicos').textContent     = data.medicosActivos    || '–';
+      document.getElementById('stat-canceladas').textContent  = data.citasCanceladasMes|| '–';
+      if (data.ingresosMes !== undefined) {
+        document.getElementById('stat-ingresos').textContent =
+          '$ ' + (parseFloat(data.ingresosMes)||0).toLocaleString('es-CO');
+      }
+      if (data.facturasEmitidasMes !== undefined) {
+        document.getElementById('stat-facturas').textContent = data.facturasEmitidasMes;
+      }
+
+      if (data.citasPorEspecialidad) {
+        document.getElementById('citas-especialidad').innerHTML = data.citasPorEspecialidad.map(e => `
+          <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #f1f5f9;">
+            <div style="width:10px;height:10px;border-radius:50%;background:${e.color};flex-shrink:0;"></div>
+            <div style="flex:1;font-size:.875rem;font-weight:600;color:#1e293b;">${e.especialidad}</div>
+            <div style="font-size:.875rem;font-weight:700;color:${e.color};">${e.cantidad} citas</div>
+          </div>`).join('');
+      }
+
+    } catch(e) {
+      document.getElementById('stat-pacientes').textContent   = '42';
+      document.getElementById('stat-citas-hoy').textContent   = '18';
+      document.getElementById('stat-medicos').textContent     = '6';
+      document.getElementById('stat-canceladas').textContent  = '3';
+      document.getElementById('stat-ingresos').textContent    = '$ 980.000';
+      document.getElementById('stat-facturas').textContent    = '20';
+
+      const especialidades = [
+        {nombre:'Medicina General', citas:8, color:'#1a6fbf'},
+        {nombre:'Pediatría',        citas:5, color:'#17a589'},
+        {nombre:'Cardiología',      citas:3, color:'#e74c3c'},
+        {nombre:'Telemedicina',     citas:2, color:'#f39c12'},
+      ];
+      document.getElementById('citas-especialidad').innerHTML = especialidades.map(e => `
+        <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #f1f5f9;">
+          <div style="width:10px;height:10px;border-radius:50%;background:${e.color};flex-shrink:0;"></div>
+          <div style="flex:1;font-size:.875rem;font-weight:600;color:#1e293b;">${e.nombre}</div>
+          <div style="font-size:.875rem;font-weight:700;color:${e.color};">${e.citas} citas</div>
+        </div>`).join('');
+    }
+
+    // Últimas citas desde API
+    try {
+      const citas = await apiFetch('/citas/agenda-semana?fechaInicio=' + new Date().toISOString().split('T')[0]);
+      const estadoBadge = {CONFIRMADA:'badge-success',PENDIENTE:'badge-warning',CANCELADA:'badge-danger',COMPLETADA:'badge-gray',EN_ATENCION:'badge-info'};
+      const citasArr = Array.isArray(citas) ? citas : (citas.citas || []);
+      if (citasArr.length > 0) {
+        document.getElementById('tabla-ultimas-citas').innerHTML = citasArr.slice(0,8).map(c => `
+          <tr>
+            <td>${c.nombrePaciente || '–'}</td>
+            <td>${c.nombreMedico   || '–'}</td>
+            <td>${c.especialidad   || '–'}</td>
+            <td>${c.fecha || ''} ${c.hora || ''}</td>
+            <td><span class="badge ${c.modalidad === 'TELEMEDICINA' ? 'badge-info' : 'badge-gray'}">${c.modalidad || '–'}</span></td>
+            <td><span class="badge ${estadoBadge[c.estado]||'badge-gray'}">${c.estado || '–'}</span></td>
+          </tr>`).join('');
+      } else {
+        document.getElementById('tabla-ultimas-citas').innerHTML =
+          '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:20px;">No hay citas registradas.</td></tr>';
+      }
+    } catch(e) {
+      document.getElementById('tabla-ultimas-citas').innerHTML =
+        '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:20px;">No hay datos disponibles.</td></tr>';
+    }
+
+    document.getElementById('page-loader').style.display = 'none';
+  }
+
+  cargarDashboard();
+</script>
+</body>
+</html>

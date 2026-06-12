@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Iniciar Sesión – SIGHOSP ClinicalCare</title>
+  <link rel="stylesheet" href="/css/sighosp.css">
+</head>
+<body>
+
+<div class="auth-wrapper">
+  <div class="auth-box">
+
+    <div class="auth-logo">
+      <div class="logo-icon">🏥</div>
+      <h1>SIGHOSP</h1>
+      <p>ClinicalCare S.A.S. – Sistema Hospitalario Integral</p>
+    </div>
+
+    <div id="alert-login" class="alert"></div>
+
+    <form id="form-login" novalidate>
+      <div class="form-group">
+        <label for="correo">Correo electrónico</label>
+        <input type="email" id="correo" placeholder="usuario@clinica.com" autocomplete="email">
+        <span class="field-error" id="err-correo"></span>
+      </div>
+
+      <div class="form-group">
+        <label for="password">Contraseña</label>
+        <input type="password" id="password" placeholder="Mínimo 8 caracteres" autocomplete="current-password">
+        <span class="field-error" id="err-password"></span>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-full btn-lg" id="btn-login">
+        Iniciar Sesión
+      </button>
+    </form>
+
+    <div class="auth-footer">
+      ¿No tienes cuenta? <a href="/registro.html">Regístrate aquí</a>
+    </div>
+
+    <!-- Usuarios de prueba (solo desarrollo) -->
+    <details style="margin-top:20px; font-size:.8rem; color:#94a3b8;">
+      <summary style="cursor:pointer; font-weight:600;">🔑 Usuarios de prueba</summary>
+      <div style="margin-top:10px; background:#f8fafc; padding:10px; border-radius:8px;">
+        <p style="font-size:0.72rem;color:#94a3b8;margin:0 0 8px;">Haz clic en cualquier usuario para autocompletar</p>
+        <table style="width:100%;border-collapse:collapse;font-size:0.78rem;">
+          <thead>
+            <tr style="background:#e2e8f0;">
+              <th style="padding:5px 8px;text-align:left;border-radius:4px 0 0 4px;">Rol</th>
+              <th style="padding:5px 8px;text-align:left;">Correo</th>
+              <th style="padding:5px 8px;text-align:left;border-radius:0 4px 4px 0;">Contraseña</th>
+            </tr>
+          </thead>
+          <tbody id="tbUsuariosPrueba">
+            <tr onclick="fillLogin('paciente@sighosp.com','Paciente1!')"    style="cursor:pointer;" onmouseover="this.style.background='#e0f2fe'" onmouseout="this.style.background=''"><td style="padding:5px 8px;">👤 Paciente</td>      <td style="padding:5px 8px;font-family:monospace;">paciente@sighosp.com</td>     <td style="padding:5px 8px;font-family:monospace;">Paciente1!</td></tr>
+            <tr onclick="fillLogin('paciente2@sighosp.com','Pedro123!')"    style="cursor:pointer;" onmouseover="this.style.background='#e0f2fe'" onmouseout="this.style.background=''"><td style="padding:5px 8px;">👤 Paciente 2</td>    <td style="padding:5px 8px;font-family:monospace;">paciente2@sighosp.com</td>    <td style="padding:5px 8px;font-family:monospace;">Pedro123!</td></tr>
+            <tr onclick="fillLogin('medico@sighosp.com','Medico123!')"      style="cursor:pointer;" onmouseover="this.style.background='#e0f2fe'" onmouseout="this.style.background=''"><td style="padding:5px 8px;">🩺 Médico</td>        <td style="padding:5px 8px;font-family:monospace;">medico@sighosp.com</td>       <td style="padding:5px 8px;font-family:monospace;">Medico123!</td></tr>
+            <tr onclick="fillLogin('danna@sighosp.com','Danna123!')"        style="cursor:pointer;" onmouseover="this.style.background='#e0f2fe'" onmouseout="this.style.background=''"><td style="padding:5px 8px;">🩺 Médico 2</td>      <td style="padding:5px 8px;font-family:monospace;">danna@sighosp.com</td>         <td style="padding:5px 8px;font-family:monospace;">Danna123!</td></tr>
+            <tr onclick="fillLogin('medico3@sighosp.com','Medico3!')"       style="cursor:pointer;" onmouseover="this.style.background='#e0f2fe'" onmouseout="this.style.background=''"><td style="padding:5px 8px;">🩺 Médico 3</td>      <td style="padding:5px 8px;font-family:monospace;">medico3@sighosp.com</td>      <td style="padding:5px 8px;font-family:monospace;">Medico3!</td></tr>
+            <tr onclick="fillLogin('enfermero@sighosp.com','Enferm123!')"   style="cursor:pointer;" onmouseover="this.style.background='#e0f2fe'" onmouseout="this.style.background=''"><td style="padding:5px 8px;">🏥 Enfermero</td>     <td style="padding:5px 8px;font-family:monospace;">enfermero@sighosp.com</td>    <td style="padding:5px 8px;font-family:monospace;">Enferm123!</td></tr>
+            <tr onclick="fillLogin('admin.hosp@sighosp.com','Admin123!')"   style="cursor:pointer;" onmouseover="this.style.background='#e0f2fe'" onmouseout="this.style.background=''"><td style="padding:5px 8px;">🗂 Administrativo</td><td style="padding:5px 8px;font-family:monospace;">admin.hosp@sighosp.com</td>  <td style="padding:5px 8px;font-family:monospace;">Admin123!</td></tr>
+            <tr onclick="fillLogin('farmaceutico@sighosp.com','Farma123!')" style="cursor:pointer;" onmouseover="this.style.background='#e0f2fe'" onmouseout="this.style.background=''"><td style="padding:5px 8px;">💊 Farmacéutico</td>  <td style="padding:5px 8px;font-family:monospace;">farmaceutico@sighosp.com</td> <td style="padding:5px 8px;font-family:monospace;">Farma123!</td></tr>
+            <tr onclick="fillLogin('laboratorio@sighosp.com','Lab12345!')"  style="cursor:pointer;" onmouseover="this.style.background='#e0f2fe'" onmouseout="this.style.background=''"><td style="padding:5px 8px;">🧪 Laboratorista</td> <td style="padding:5px 8px;font-family:monospace;">laboratorio@sighosp.com</td>  <td style="padding:5px 8px;font-family:monospace;">Lab12345!</td></tr>
+            <tr onclick="fillLogin('superadmin@sighosp.com','Super123!')"   style="cursor:pointer;" onmouseover="this.style.background='#e0f2fe'" onmouseout="this.style.background=''"><td style="padding:5px 8px;">⚙️ Administrador</td> <td style="padding:5px 8px;font-family:monospace;">superadmin@sighosp.com</td>   <td style="padding:5px 8px;font-family:monospace;">Super123!</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </div>
+</div>
+
+<script src="/js/sighosp.js"></script>
+<script>
+  function fillLogin(correo, pass) {
+    document.getElementById('correo').value = correo;
+    document.getElementById('password').value = pass;
+    document.getElementById('correo').dispatchEvent(new Event('input'));
+    document.getElementById('password').dispatchEvent(new Event('input'));
+  }
+
+  // Si ya está logueado, redirigir al dashboard
+  if (Auth.loggedIn()) redirectByRole(Auth.user().rol);
+
+  const form = document.getElementById('form-login');
+
+  // Validación en tiempo real
+  document.getElementById('correo').addEventListener('blur', () => {
+    const v = document.getElementById('correo').value.trim();
+    if (!v) showFieldError('correo', 'El correo es obligatorio.');
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) showFieldError('correo', 'Formato de correo inválido.');
+    else { document.getElementById('err-correo').classList.remove('show'); document.getElementById('correo').classList.remove('error'); }
+  });
+  document.getElementById('password').addEventListener('blur', () => {
+    const v = document.getElementById('password').value;
+    if (!v) showFieldError('password', 'La contraseña es obligatoria.');
+    else if (v.length < 8) showFieldError('password', 'Mínimo 8 caracteres.');
+    else { document.getElementById('err-password').classList.remove('show'); document.getElementById('password').classList.remove('error'); }
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    clearFieldErrors();
+    hideAlert('alert-login');
+
+    const correo   = document.getElementById('correo').value.trim();
+    const password = document.getElementById('password').value;
+    let ok = true;
+
+    if (!correo) { showFieldError('correo', 'El correo es obligatorio.'); ok = false; }
+    if (!password) { showFieldError('password', 'La contraseña es obligatoria.'); ok = false; }
+    if (!ok) return;
+
+    setLoading('btn-login', true, 'Iniciando sesión…');
+
+    try {
+      const data = await apiPublic('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ correo, password })
+      });
+      Auth.save(data);
+      redirectByRole(data.rol);
+    } catch (err) {
+      // F-01: mensaje de error para credenciales inválidas
+      const msg = err.mensaje || 'Correo o contraseña incorrectos. Verifica tus datos.';
+      showAlert('alert-login', msg, 'error');
+    } finally {
+      setLoading('btn-login', false, 'Iniciar Sesión');
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mi Historia Clínica – SIGHOSP</title>
+  <link rel="stylesheet" href="/css/sighosp.css">
+  <style>
+    .hce-banner{background:linear-gradient(135deg,#1a6fbf,#17a589);color:#fff;border-radius:12px;padding:20px 22px;margin-bottom:20px;}
+    .hce-banner h2{font-size:1.2rem;font-weight:800;margin-bottom:4px;}
+    .hce-banner p{font-size:.82rem;opacity:.85;}
+    .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+    .chip{background:rgba(255,255,255,.2);padding:4px 10px;border-radius:20px;font-size:.75rem;font-weight:600;}
+    .ep-card{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;margin-bottom:10px;}
+    .ep-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;}
+    .ep-fecha{font-size:.78rem;color:#94a3b8;}
+    .ep-motivo{font-size:.9rem;font-weight:700;margin-bottom:3px;}
+    .ep-medico{font-size:.8rem;color:#1a6fbf;}
+    .ep-cie{font-size:.78rem;color:#475569;margin-top:4px;}
+    .lista-box{background:#f8fafc;border-radius:8px;padding:12px 14px;}
+    .lista-item{font-size:.875rem;padding:5px 0;border-bottom:1px solid #f1f5f9;display:flex;gap:8px;align-items:flex-start;}
+    .lista-item:last-child{border-bottom:none;}
+    .aviso-lectura{background:#fef9e7;border-left:4px solid #f39c12;border-radius:7px;padding:10px 14px;font-size:.82rem;color:#9a7d0a;margin-bottom:16px;}
+  </style>
+</head>
+<body>
+<div id="page-loader"><div class="spinner"></div><p>Cargando tu HCE…</p></div>
+<div id="overlay" class="overlay"></div>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header"><div class="logo">SIGH<span>OSP</span></div><div class="app-sub">ClinicalCare S.A.S.</div></div>
+    <div class="sidebar-nav" id="sidebar-nav"></div>
+    <div class="sidebar-footer">
+      <div class="user-info"><div class="avatar" id="user-avatar">--</div><div><div class="user-name" id="user-name"></div><div class="user-role" id="user-role"></div></div></div>
+      <button class="btn-logout" onclick="Auth.logout()">🚪 Cerrar Sesión</button>
+    </div>
+  </aside>
+
+  <header class="topbar">
+    <button class="btn-menu" id="btn-menu">☰</button>
+    <div class="topbar-title">📋 Mi Historia Clínica</div>
+    <div class="topbar-right">
+      <div class="avatar" id="topbar-avatar" style="width:32px;height:32px;font-size:.8rem;"></div>
+      <span id="topbar-username" style="font-size:.875rem;font-weight:600;color:#475569;"></span>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <div id="alert-main" class="alert"></div>
+    <div id="hce-content"><div class="spinner" style="margin:40px auto;"></div></div>
+  </main>
+</div>
+
+<script src="/js/sighosp.js"></script>
+<script>
+if (!requireAuth(['PACIENTE'])) {}
+renderUserBar(); initSidebarToggle();
+
+(async () => {
+    try {
+      const _d = await apiFetch('/dashboard/paciente');
+      if (_d.modulosMenu) buildSidebar(_d.modulosMenu, '/mi-hce.html');
+    } catch(e) {
+      const _n = document.getElementById('sidebar-nav');
+      if (_n) _n.innerHTML = '';
+    }
+  })();
+
+async function cargarHce() {
+  try {
+    const data = await apiFetch('/hce/mi-hce');
+    renderHce(data);
+  } catch(e) {
+    showAlert('alert-main', 'Error al cargar tu historia clínica.', 'error');
+    document.getElementById('hce-content').innerHTML = '';
+  }
+  hideLoader();
+}
+
+function renderHce(data) {
+  const alertasBadge = data.alertas && data.alertas.length
+    ? `<span class="chip">⚠️ ${data.alertas.length} alerta(s)</span>` : '';
+
+  document.getElementById('hce-content').innerHTML = `
+    <!-- Banner del paciente -->
+    <div class="hce-banner">
+      <h2>🏥 Historia Clínica de ${data.nombrePaciente}</h2>
+      <p>${data.tipoDocumento}: ${data.numeroDocumento} · ${data.totalConsultas} consulta(s) registrada(s)</p>
+      <div class="chips">
+        ${data.diagnosticosActivos.slice(0,3).map(d => `<span class="chip">🔖 ${d}</span>`).join('')}
+        ${alertasBadge}
+      </div>
+    </div>
+
+    <!-- Aviso solo lectura -->
+    <div class="aviso-lectura">
+      🔒 Esta es una vista de solo lectura. Tu información es confidencial y solo puede ser modificada por personal médico autorizado.
+    </div>
+
+    <!-- Alertas (F-23) -->
+    ${data.alertas && data.alertas.length ? `
+    <div class="card" style="margin-bottom:16px;border-left:4px solid #f39c12;">
+      <div class="card-title">⚠️ Alertas Clínicas Activas</div>
+      ${data.alertas.map(a => `
+        <div style="display:flex;gap:8px;align-items:flex-start;margin-bottom:8px;">
+          <span class="badge ${a.severidad==='ALTA'?'badge-danger':a.severidad==='MEDIA'?'badge-warning':'badge-success'}">${a.severidad}</span>
+          <span style="font-size:.875rem;">${a.descripcion}</span>
+        </div>`).join('')}
+    </div>` : ''}
+
+    <!-- Grid de resumen -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;">
+
+      <!-- Diagnósticos activos -->
+      <div class="card">
+        <div class="card-title">🔖 Diagnósticos Registrados</div>
+        <div class="lista-box">
+          ${data.diagnosticosActivos.length
+            ? data.diagnosticosActivos.map(d => `<div class="lista-item"><span>📋</span><span>${d}</span></div>`).join('')
+            : '<p style="font-size:.875rem;color:#94a3b8;">Sin diagnósticos registrados.</p>'}
+        </div>
+      </div>
+
+      <!-- Medicamentos activos -->
+      <div class="card">
+        <div class="card-title">💊 Medicamentos Activos</div>
+        <div class="lista-box">
+          ${data.medicamentosActivos.length
+            ? data.medicamentosActivos.map(m => `<div class="lista-item"><span>💊</span><span>${m}</span></div>`).join('')
+            : '<p style="font-size:.875rem;color:#94a3b8;">Sin medicamentos activos.</p>'}
+        </div>
+        ${data.medicamentosActivos.length ? `<a href="/mis-prescripciones.html" style="font-size:.78rem;color:#1a6fbf;margin-top:8px;display:block;">Ver todas las prescripciones →</a>` : ''}
+      </div>
+    </div>
+
+    <!-- Últimas consultas -->
+    <div class="card">
+      <div class="card-title">🗓️ Últimas Consultas</div>
+      ${data.ultimasConsultas.length
+        ? data.ultimasConsultas.map(ep => `
+          <div class="ep-card">
+            <div class="ep-header">
+              <div>
+                <div class="ep-fecha">📅 ${ep.fechaConsulta}</div>
+                <div class="ep-motivo">${ep.motivoConsulta}</div>
+                <div class="ep-medico">👨‍⚕️ ${ep.nombreMedico} ${ep.especialidadMedico ? '· ' + ep.especialidadMedico : ''}</div>
+                ${ep.cie10Codigo ? `<div class="ep-cie">🔖 ${ep.cie10Codigo} – ${ep.cie10Descripcion}</div>` : ''}
+              </div>
+              <span class="badge ${ep.estado==='CERRADO'?'badge-success':'badge-warning'}">${ep.estado}</span>
+            </div>
+          </div>`).join('')
+        : '<p style="color:#94a3b8;font-size:.875rem;">No tienes consultas registradas aún.</p>'}
+    </div>`;
+}
+
+cargarHce();
+</script>
+</body>
+</html>

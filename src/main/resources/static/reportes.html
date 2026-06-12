@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reportes Clínicos – SIGHOSP ClinicalCare</title>
+  <link rel="stylesheet" href="/css/sighosp.css">
+</head>
+<body>
+
+<div id="page-loader">
+  <div class="spinner"></div>
+  <p>Cargando SIGHOSP…</p>
+</div>
+
+<div id="overlay" class="overlay"></div>
+
+<div class="layout">
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">SIGH<span>OSP</span></div>
+      <div class="app-sub">ClinicalCare S.A.S.</div>
+    </div>
+    <div class="sidebar-nav" id="sidebar-nav"></div>
+    <div class="sidebar-footer">
+      <div class="user-info">
+        <div class="avatar" id="user-avatar">--</div>
+        <div>
+          <div class="user-name" id="user-name">Cargando…</div>
+          <div class="user-role" id="user-role"></div>
+        </div>
+      </div>
+      <button class="btn-logout" onclick="Auth.logout()">🚪 Cerrar Sesión</button>
+    </div>
+  </aside>
+
+  <header class="topbar">
+    <button class="btn-menu" id="btn-menu">☰</button>
+    <div class="topbar-title">📈 Reportes Clínicos y Administrativos</div>
+    <div class="topbar-right">
+      <div class="avatar" id="topbar-avatar" style="width:32px;height:32px;font-size:.8rem;">--</div>
+      <span id="topbar-username" style="font-size:.875rem;font-weight:600;color:#475569;"></span>
+    </div>
+  </header>
+
+  <main class="main-content">
+
+    <div id="alert-rep" class="alert" style="margin-bottom:16px;"></div>
+
+    <div style="margin-bottom:22px;">
+      <h2 style="font-size:1.3rem;font-weight:800;">Generación de Reportes</h2>
+      <p style="color:#94a3b8;font-size:.875rem;">
+        F-35 – Los datos se obtienen del backend en tiempo real. Exportables en PDF o Excel.
+      </p>
+    </div>
+
+    <!-- Selector de tipo de reporte -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;margin-bottom:24px;">
+
+      <div class="card" id="card-citas" style="cursor:pointer;border:2px solid transparent;transition:border .2s;"
+           onclick="seleccionarReporte('citas')">
+        <div style="font-size:2rem;margin-bottom:8px;">📅</div>
+        <div style="font-weight:800;font-size:.95rem;color:#1e293b;margin-bottom:4px;">Citas por Médico</div>
+        <div style="font-size:.8rem;color:#94a3b8;">Listado de citas por médico, especialidad y período.</div>
+      </div>
+
+      <div class="card" id="card-diagnosticos" style="cursor:pointer;border:2px solid transparent;transition:border .2s;"
+           onclick="seleccionarReporte('diagnosticos')">
+        <div style="font-size:2rem;margin-bottom:8px;">🔬</div>
+        <div style="font-weight:800;font-size:.95rem;color:#1e293b;margin-bottom:4px;">Diagnósticos Frecuentes</div>
+        <div style="font-size:.8rem;color:#94a3b8;">Top 10 diagnósticos CIE-10 del período seleccionado.</div>
+      </div>
+
+      <div class="card" id="card-ingresos" style="cursor:pointer;border:2px solid transparent;transition:border .2s;"
+           onclick="seleccionarReporte('ingresos')">
+        <div style="font-size:2rem;margin-bottom:8px;">💰</div>
+        <div style="font-weight:800;font-size:.95rem;color:#1e293b;margin-bottom:4px;">Ingresos por Período</div>
+        <div style="font-size:.8rem;color:#94a3b8;">Resumen de facturación e ingresos por mes.</div>
+      </div>
+
+      <div class="card" id="card-pacientes" style="cursor:pointer;border:2px solid transparent;transition:border .2s;"
+           onclick="seleccionarReporte('pacientes')">
+        <div style="font-size:2rem;margin-bottom:8px;">👥</div>
+        <div style="font-weight:800;font-size:.95rem;color:#1e293b;margin-bottom:4px;">Pacientes Atendidos</div>
+        <div style="font-size:.8rem;color:#94a3b8;">Lista de pacientes atendidos con resumen de episodios.</div>
+      </div>
+
+    </div>
+
+    <!-- Panel de configuración y vista previa -->
+    <div class="card" id="panel-reporte">
+      <div class="card-title" id="titulo-reporte">📋 Selecciona un tipo de reporte</div>
+      <div id="contenido-reporte" style="margin-top:12px;color:#94a3b8;text-align:center;padding:20px;">
+        Haz clic en una tarjeta arriba para configurar y generar el reporte.
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script src="/js/sighosp.js"></script>
+<script>
+  requireAuth(['MEDICO','ADMINISTRATIVO','ADMINISTRADOR']);
+  renderUserBar();
+  initSidebarToggle();
+  hideLoader();
+
+  let tipoReporteActual = null;
+
+  async function cargarMenu() {
+    try {
+      const d = await apiFetch('/dashboard/medico');
+      buildSidebar(d.modulosMenu || [], '/reportes.html');
+    } catch(e) { buildSidebar([], '/reportes.html'); }
+  }
+
+  const titulos = {
+    citas:        '📅 Reporte: Citas por Médico',
+    diagnosticos: '🔬 Reporte: Diagnósticos Frecuentes',
+    ingresos:     '💰 Reporte: Ingresos por Período',
+    pacientes:    '👥 Reporte: Pacientes Atendidos'
+  };
+
+  function seleccionarReporte(tipo) {
+    tipoReporteActual = tipo;
+    ['citas','diagnosticos','ingresos','pacientes'].forEach(t => {
+      const c = document.getElementById('card-' + t);
+      c.style.border     = t === tipo ? '2px solid #1a6fbf' : '2px solid transparent';
+      c.style.background = t === tipo ? '#f0f7ff' : '#fff';
+    });
+    document.getElementById('titulo-reporte').textContent = titulos[tipo];
+    document.getElementById('contenido-reporte').innerHTML = `
+      <div style="max-width:480px;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Fecha inicio</label>
+            <input type="date" id="fecha-inicio" class="form-control" value="${primerDiaMes()}">
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label class="form-label">Fecha fin</label>
+            <input type="date" id="fecha-fin" class="form-control" value="${hoy()}">
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="generarReporte('pdf')">📄 Generar PDF</button>
+          <button class="btn btn-secondary" onclick="generarReporte('excel')">📊 Exportar Excel</button>
+          <button class="btn btn-secondary" onclick="cargarPreview()">👁️ Vista previa</button>
+        </div>
+        <div id="reporte-preview" style="margin-top:16px;"></div>
+      </div>`;
+  }
+
+  async function cargarPreview() {
+    if (!tipoReporteActual) return;
+    const desde = document.getElementById('fecha-inicio').value;
+    const hasta  = document.getElementById('fecha-fin').value;
+
+    document.getElementById('reporte-preview').innerHTML =
+      '<div style="text-align:center;padding:20px;"><div class="spinner" style="width:24px;height:24px;margin:0 auto;"></div></div>';
+
+    try {
+      // FIX #8: datos desde el backend real, no hardcodeados en el frontend
+      const data = await apiFetch(
+        `/api/reportes/${tipoReporteActual}?desde=${desde}&hasta=${hasta}`);
+      renderPreview(data);
+    } catch(e) {
+      document.getElementById('reporte-preview').innerHTML =
+        '<div style="color:#e74c3c;font-size:.875rem;">No se pudo cargar el reporte. Verifica las fechas e intenta de nuevo.</div>';
+    }
+  }
+
+  async function generarReporte(formato) {
+    await cargarPreview();
+    showAlert('alert-rep',
+      `✅ Reporte generado. En producción se descargará como ${formato.toUpperCase()}.`, 'success');
+  }
+
+  function renderPreview(data) {
+    if (!data || !data.filas || data.filas.length === 0) {
+      document.getElementById('reporte-preview').innerHTML =
+        '<div style="color:#94a3b8;font-size:.875rem;padding:12px;">No hay datos para el período seleccionado.</div>';
+      return;
+    }
+
+    const columnas = data.columnas || [];
+    const filas    = data.filas || [];
+    const keys     = Object.keys(filas[0]);
+
+    document.getElementById('reporte-preview').innerHTML = `
+      <div style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;">
+        <div style="background:#f8fafc;padding:8px 12px;font-size:.8rem;font-weight:700;color:#64748b;border-bottom:1px solid #e2e8f0;">
+          ${data.titulo || ''} · ${data.periodo || ''}
+        </div>
+        <div class="table-wrapper" style="max-height:280px;overflow-y:auto;">
+          <table class="data-table">
+            <thead><tr>${columnas.map(c => `<th>${c}</th>`).join('')}</tr></thead>
+            <tbody>
+              ${filas.map(f =>
+                `<tr>${keys.map(k => `<td>${f[k] ?? ''}</td>`).join('')}</tr>`
+              ).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+  }
+
+  function hoy() { return new Date().toISOString().split('T')[0]; }
+  function primerDiaMes() {
+    const d = new Date(); d.setDate(1);
+    return d.toISOString().split('T')[0];
+  }
+
+  cargarMenu();
+  document.getElementById('page-loader').style.display = 'none';
+</script>
+</body>
+</html>

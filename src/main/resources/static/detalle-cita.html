@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Detalle de Cita – SIGHOSP</title>
+  <link rel="stylesheet" href="/css/sighosp.css">
+  <style>
+    .info-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px;}
+    @media(max-width:540px){.info-grid{grid-template-columns:1fr;}}
+    .info-item{background:#f8fafc;border-radius:8px;padding:12px 14px;}
+    .info-label{font-size:.75rem;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px;}
+    .info-value{font-size:.9rem;font-weight:600;color:#1e293b;}
+    .estado-badge{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:20px;font-weight:700;font-size:.875rem;}
+    .acciones-medico{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:16px;}
+  </style>
+</head>
+<body>
+<div id="page-loader"><div class="spinner"></div><p>Cargando cita…</p></div>
+<div id="overlay" class="overlay"></div>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header"><div class="logo">SIGH<span>OSP</span></div><div class="app-sub">ClinicalCare S.A.S.</div></div>
+    <div class="sidebar-nav" id="sidebar-nav"></div>
+    <div class="sidebar-footer">
+      <div class="user-info"><div class="avatar" id="user-avatar">--</div><div><div class="user-name" id="user-name"></div><div class="user-role" id="user-role"></div></div></div>
+      <button class="btn-logout" onclick="Auth.logout()">🚪 Cerrar Sesión</button>
+    </div>
+  </aside>
+
+  <header class="topbar">
+    <button class="btn-menu" id="btn-menu">☰</button>
+    <div class="topbar-title" id="topbar-title">🗓️ Detalle de Cita</div>
+    <div class="topbar-right">
+      <button class="btn btn-secondary" style="padding:6px 12px;font-size:.82rem;" onclick="history.back()">← Volver</button>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <div id="alert-main" class="alert"></div>
+    <div id="cita-content"><div class="spinner" style="margin:40px auto;"></div></div>
+  </main>
+</div>
+
+<script src="/js/sighosp.js"></script>
+<script>
+if (!requireAuth()) {}
+renderUserBar(); initSidebarToggle();
+
+const u = Auth.user();
+const esMedico = ['MEDICO','ENFERMERO'].includes(u.rol);
+const esPaciente = u.rol === 'PACIENTE';
+
+// Menú según rol
+(async () => {
+    try {
+      const _u = Auth.user();
+      const _ep = (_u && ['MEDICO','ENFERMERO','ADMINISTRADOR','ADMINISTRADOR'].includes(_u.rol))
+        ? '/dashboard/medico' : '/dashboard/paciente';
+      const _d = await apiFetch(_ep);
+      if (_d.modulosMenu) buildSidebar(_d.modulosMenu, '/detalle-cita.html');
+    } catch(e) {
+      const _n = document.getElementById('sidebar-nav');
+      if (_n) _n.innerHTML = '';
+    }
+  })();
+
+const params = new URLSearchParams(window.location.search);
+const citaId = params.get('id');
+
+const estadoBadgeStyle = {
+  CONFIRMADA:'background:#eafaf1;color:#1e8449',
+  PENDIENTE:'background:#fef9e7;color:#9a7d0a',
+  COMPLETADA:'background:#e8f1fb;color:#1a6fbf',
+  CANCELADA:'background:#fdecea;color:#c0392b',
+  EN_ATENCION:'background:#e8f1fb;color:#1a6fbf',
+};
+const estadoLabel = {
+  CONFIRMADA:'✅ Confirmada', PENDIENTE:'⏳ Pendiente',
+  COMPLETADA:'✔ Completada', CANCELADA:'❌ Cancelada',
+  EN_ATENCION:'🩺 En Atención',
+};
+const estadosSiguientes = {
+  CONFIRMADA: [{val:'EN_ATENCION',label:'🩺 Iniciar consulta'},{val:'CANCELADA',label:'❌ Cancelar'}],
+  PENDIENTE:  [{val:'CONFIRMADA',label:'✅ Confirmar'},{val:'EN_ATENCION',label:'🩺 Iniciar consulta'},{val:'CANCELADA',label:'❌ Cancelar'}],
+  EN_ATENCION:[{val:'COMPLETADA',label:'✔ Marcar completada'},{val:'CANCELADA',label:'❌ Cancelar'}],
+};
+
+async function cargarCita() {
+  if (!citaId) { document.getElementById('cita-content').innerHTML = '<p style="color:#e74c3c;">No se especificó una cita.</p>'; hideLoader(); return; }
+  try {
+    const c = await apiFetch(`/citas/${citaId}`);
+    renderCita(c);
+  } catch(e) {
+    document.getElementById('cita-content').innerHTML = '<p style="color:#e74c3c;">No se pudo cargar la cita o no tienes permiso.</p>';
+  }
+  hideLoader();
+}
+
+function renderCita(c) {
+  const fecha = new Date(c.fechaCita + 'T12:00:00')
+    .toLocaleDateString('es-CO',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});
+  const esUrgente = c.prioridad === 'URGENTE';
+  const puedeAccionMedico = esMedico && estadosSiguientes[c.estado];
+  const puedeAccionPaciente = esPaciente && ['CONFIRMADA','PENDIENTE'].includes(c.estado);
+
+  const html = `
+    <div class="card" style="margin-bottom:16px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:20px;">
+        <div>
+          <h2 style="font-size:1.2rem;font-weight:800;margin-bottom:4px;">Cita #${c.codigoConfirmacion || c.id}</h2>
+          <p style="color:#94a3b8;font-size:.82rem;">Registrada el ${c.fechaCreacion || ''}</p>
+        </div>
+        <div>
+          <span class="estado-badge" style="${estadoBadgeStyle[c.estado]||''}">${estadoLabel[c.estado]||c.estado}</span>
+          ${esUrgente ? '<span class="badge badge-danger" style="margin-left:6px;">⚡ URGENTE</span>' : ''}
+        </div>
+      </div>
+
+      <div class="info-grid">
+        <div class="info-item">
+          <div class="info-label">📅 Fecha</div>
+          <div class="info-value">${fecha}</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">🕐 Hora</div>
+          <div class="info-value">${c.horaInicio} – ${c.horaFin}</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">${esPaciente ? '👨‍⚕️ Médico' : '👤 Paciente'}</div>
+          <div class="info-value">${esPaciente ? c.nombreMedico : c.nombrePaciente}</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">🏥 Especialidad</div>
+          <div class="info-value">${c.especialidadMedico || '—'}</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">📱 Modalidad</div>
+          <div class="info-value">${c.modalidad === 'TELEMEDICINA' ? '🎥 Telemedicina' : '🏥 Presencial'}</div>
+        </div>
+        <div class="info-item" style="grid-column:span 1;">
+          <div class="info-label">📋 Motivo de consulta</div>
+          <div class="info-value" style="white-space:normal;">${c.motivoConsulta}</div>
+        </div>
+      </div>
+
+      ${c.motivoCancelacion ? `
+        <div style="background:#fdecea;border-radius:8px;padding:12px 14px;margin-bottom:14px;">
+          <div style="font-size:.78rem;font-weight:700;color:#c0392b;margin-bottom:3px;">MOTIVO DE CANCELACIÓN</div>
+          <div style="font-size:.875rem;color:#922b21;">${c.motivoCancelacion}</div>
+        </div>` : ''}
+
+      <!-- Acciones Médico (F-13) -->
+      ${puedeAccionMedico ? `
+        <div style="border-top:1px solid #f1f5f9;padding-top:14px;margin-top:4px;">
+          <p style="font-size:.82rem;font-weight:700;color:#475569;margin-bottom:10px;">Acciones del médico:</p>
+          <div class="acciones-medico">
+            ${estadosSiguientes[c.estado].map(a => `
+              <button class="btn ${a.val==='CANCELADA'?'btn-danger':a.val==='COMPLETADA'?'btn-secondary':'btn-primary'}"
+                onclick="cambiarEstado(${c.id},'${a.val}')">${a.label}</button>`).join('')}
+          </div>
+        </div>` : ''}
+
+      <!-- Acciones Paciente (F-11) -->
+      ${puedeAccionPaciente ? `
+        <div style="border-top:1px solid #f1f5f9;padding-top:14px;margin-top:4px;">
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <a href="/mis-citas.html" class="btn btn-secondary">🔄 Reagendar</a>
+            <button class="btn btn-danger" onclick="cancelarDesdDetalle(${c.id})">❌ Cancelar cita</button>
+          </div>
+        </div>` : ''}
+
+      <!-- Código de confirmación (F-14) -->
+      ${c.codigoConfirmacion && c.estado !== 'CANCELADA' ? `
+        <div style="background:#eafaf1;border-radius:8px;padding:10px 14px;margin-top:14px;display:flex;align-items:center;justify-content:space-between;">
+          <div><span style="font-size:.75rem;color:#475569;">Código de confirmación: </span><strong style="color:#27ae60;letter-spacing:.08em;">${c.codigoConfirmacion}</strong></div>
+          <button class="btn btn-secondary" style="padding:5px 10px;font-size:.75rem;" onclick="reenviarConfirmacion(${c.id})">📧 Re-enviar</button>
+        </div>` : ''}
+    </div>`;
+
+  document.getElementById('cita-content').innerHTML = html;
+}
+
+async function cambiarEstado(id, estado) {
+  if (estado === 'CANCELADA' && !confirm('¿Confirmas que deseas cancelar esta cita?')) return;
+  try {
+    const c = await apiFetch(`/citas/${id}/estado`, {
+      method: 'PUT', body: JSON.stringify({estado})
+    });
+    showAlert('alert-main', `Estado actualizado a: ${estado}`, 'success');
+    renderCita(c);
+  } catch(e) {
+    showAlert('alert-main', e.mensaje || 'Error al cambiar el estado.', 'error');
+  }
+}
+
+async function cancelarDesdDetalle(id) {
+  const motivo = prompt('Ingresa el motivo de cancelación:');
+  if (!motivo) return;
+  try {
+    await apiFetch(`/citas/${id}/cancelar`, {
+      method:'PUT', body: JSON.stringify({motivoCancelacion: motivo})
+    });
+    showAlert('alert-main', '✅ Cita cancelada.', 'success');
+    cargarCita();
+  } catch(e) { showAlert('alert-main', e.mensaje || 'Error.', 'error'); }
+}
+
+async function reenviarConfirmacion(id) {
+  try {
+    const r = await apiFetch(`/citas/${id}/confirmacion`);
+    showAlert('alert-main', r.mensaje, 'success');
+  } catch(e) { showAlert('alert-main', 'Error al reenviar.', 'error'); }
+}
+
+cargarCita();
+</script>
+</body>
+</html>

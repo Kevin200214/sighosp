@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Resultados de Laboratorio – SIGHOSP</title>
+  <link rel="stylesheet" href="/css/sighosp.css">
+  <style>
+    .estado-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 20px;
+      font-size: 0.78rem; font-weight: 700;
+    }
+    .estado-NORMAL   { background: #d1fae5; color: #065f46; }
+    .estado-ANORMAL  { background: #fff3cd; color: #92400e; }
+    .estado-CRITICO  { background: #fee2e2; color: #991b1b; }
+    .estado-PENDIENTE{ background: var(--gray-100); color: var(--gray-600); }
+
+    .orden-card {
+      background: var(--white); border-radius: 14px;
+      border: 1px solid var(--gray-100); box-shadow: var(--shadow);
+      margin-bottom: 16px; overflow: hidden;
+    }
+    .orden-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 16px 20px; cursor: pointer;
+      transition: background .15s;
+      border-bottom: 1px solid transparent;
+    }
+    .orden-header:hover { background: var(--gray-50); }
+    .orden-header.open  { border-bottom-color: var(--gray-100); background: var(--gray-50); }
+    .orden-titulo { font-weight: 700; font-size: 0.95rem; color: var(--gray-800); }
+    .orden-meta   { font-size: 0.78rem; color: var(--gray-400); margin-top: 2px; }
+    .orden-chevron { font-size: 0.85rem; color: var(--gray-400); transition: transform .2s; }
+    .orden-header.open .orden-chevron { transform: rotate(180deg); }
+
+    .orden-body { display: none; padding: 0 20px 16px; }
+    .orden-body.open { display: block; }
+
+    .resultado-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px 0; border-bottom: 1px solid var(--gray-100);
+    }
+    .resultado-row:last-child { border-bottom: none; }
+    .resultado-indicador {
+      width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+    }
+    .ind-NORMAL  { background: #22c55e; }
+    .ind-ANORMAL { background: #f59e0b; }
+    .ind-CRITICO { background: #ef4444; box-shadow: 0 0 6px rgba(239,68,68,.5); }
+    .ind-PENDIENTE { background: var(--gray-200); }
+
+    .resultado-nombre { flex: 1; }
+    .resultado-nombre strong { font-size: 0.88rem; }
+    .resultado-nombre span  { font-size: 0.75rem; color: var(--gray-400); font-family: monospace; margin-left: 6px; }
+    .resultado-valor {
+      font-weight: 700; font-size: 0.95rem; color: var(--gray-800);
+      min-width: 80px; text-align: right;
+    }
+    .resultado-ref {
+      font-size: 0.75rem; color: var(--gray-400);
+      min-width: 90px; text-align: right;
+    }
+
+    .alerta-critico {
+      background: #fee2e2; border: 1px solid #fca5a5; border-radius: 10px;
+      padding: 10px 14px; margin-bottom: 16px; font-size: 0.875rem;
+      color: #991b1b; display: flex; align-items: center; gap: 8px;
+    }
+
+    .empty-state {
+      text-align: center; padding: 60px 20px; color: var(--gray-400);
+    }
+    .empty-state .empty-icon { font-size: 3rem; margin-bottom: 12px; }
+
+    .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+    .stat-card {
+      background: var(--white); border-radius: 12px; padding: 16px 18px;
+      box-shadow: var(--shadow); border: 1px solid var(--gray-100);
+      display: flex; flex-direction: column; gap: 4px;
+    }
+
+    .filtros-row {
+      display: flex; gap: 10px; align-items: center;
+      margin-bottom: 20px; flex-wrap: wrap;
+    }
+    .filtros-row input {
+      border: 1.5px solid var(--gray-200); border-radius: 8px;
+      padding: 7px 14px; font-size: 0.85rem; flex: 1; min-width: 180px;
+      transition: border-color .2s;
+    }
+    .filtros-row input:focus {
+      outline: none; border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(26,111,191,.12);
+    }
+
+    /* Vista médico: selector de paciente */
+    .paciente-selector {
+      background: var(--primary-light); border: 1.5px solid var(--primary);
+      border-radius: 10px; padding: 12px 16px; margin-bottom: 20px;
+      display: flex; align-items: center; gap: 12px;
+    }
+    .paciente-selector label { font-size: 0.82rem; font-weight: 700; color: var(--primary); white-space: nowrap; }
+    .paciente-selector input {
+      border: 1.5px solid var(--primary); border-radius: 7px;
+      padding: 7px 12px; font-size: 0.88rem; background: var(--white); flex: 1;
+    }
+  </style>
+</head>
+<body>
+<div id="page-loader"><div class="spinner"></div><p>Cargando resultados…</p></div>
+<div id="overlay" class="overlay"></div>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">SIG<span>HOSP</span></div>
+      <div class="app-sub">ClinicalCare S.A.S.</div>
+    </div>
+    <nav class="sidebar-nav" id="sidebar-nav"></nav>
+    <div class="sidebar-footer">
+      <div class="user-info">
+        <div class="avatar" id="user-avatar">?</div>
+        <div>
+          <div class="user-name" id="user-name">–</div>
+          <div class="user-role" id="user-role">–</div>
+        </div>
+      </div>
+      <button class="btn-logout" onclick="Auth.logout()">Cerrar sesión</button>
+    </div>
+  </aside>
+
+  <div class="topbar">
+    <button class="btn-menu" onclick="toggleSidebar()">☰</button>
+    <span class="topbar-title">🔬 Resultados de Laboratorio</span>
+  </div>
+
+  <main class="main-content">
+
+    <!-- Alerta si hay resultados críticos -->
+    <div id="alertaCriticos" class="alerta-critico" style="display:none;">
+      🔴 <span id="alertaCriticosTexto"></span>
+    </div>
+
+    <!-- Selector de paciente (solo visible para MEDICO) -->
+    <div class="paciente-selector" id="selectorPaciente" style="display:none;">
+      <label>🔍 Ver resultados de paciente (ID HCE):</label>
+      <input type="number" id="inputPacienteId" placeholder="ID del paciente" min="1">
+      <button class="btn btn-primary btn-sm" onclick="cargarPorPaciente()">Buscar</button>
+      <button class="btn btn-secondary btn-sm" onclick="cargarMisOrdenes()">Ver todos</button>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-num" id="statOrdenes" style="color:var(--primary);">–</div>
+        <div class="stat-label">Órdenes</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="statNormales" style="color:#22c55e;">–</div>
+        <div class="stat-label">Normales</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="statAnormales" style="color:#f59e0b;">–</div>
+        <div class="stat-label">Anormales</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="statCriticos" style="color:#ef4444;">–</div>
+        <div class="stat-label">Críticos</div>
+      </div>
+    </div>
+
+    <!-- Filtros -->
+    <div class="filtros-row">
+      <input type="text" id="buscar" placeholder="Buscar por examen o código de orden…" oninput="filtrar()">
+      <select id="filtroEstado" onchange="filtrar()"
+        style="border:1.5px solid var(--gray-200);border-radius:8px;padding:7px 12px;font-size:0.85rem;background:var(--white);">
+        <option value="">Todos los estados</option>
+        <option value="NORMAL">✅ Normal</option>
+        <option value="ANORMAL">⚠️ Anormal</option>
+        <option value="CRITICO">🔴 Crítico</option>
+        <option value="PENDIENTE">⏳ Pendiente</option>
+      </select>
+    </div>
+
+    <!-- Lista de órdenes con resultados -->
+    <div id="listaOrdenes">
+      <div class="empty-state">
+        <div class="empty-icon">🔬</div>
+        <p>Cargando resultados…</p>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script src="/js/sighosp.js"></script>
+<script>
+  // F-28: Ver resultados de laboratorio — acceso para PACIENTE y MEDICO
+  requireAuth(['PACIENTE', 'MEDICO', 'ADMINISTRADOR']);
+
+  const user = Auth.user();
+  const esMedico = user.rol === 'MEDICO' || user.rol === 'ADMINISTRADOR';
+  let todasOrdenes = [];
+
+  // Mostrar selector de paciente solo para médicos
+  if (esMedico) {
+    document.getElementById('selectorPaciente').style.display = 'flex';
+  }
+
+  renderUserBar();
+  initSidebarToggle();
+  hideLoader();
+
+  // Cargar sidebar según rol
+  cargarDashboard();
+
+  async function cargarDashboard() {
+    try {
+      const endpoint = esMedico ? '/dashboard/medico' : '/dashboard/paciente';
+      const _d = await apiFetch(endpoint);
+      if (_d.modulosMenu) buildSidebar(_d.modulosMenu, '/mis-resultados-laboratorio.html');
+    } catch(e) {
+      const _n = document.getElementById('sidebar-nav');
+      if (_n) _n.innerHTML = '';
+    }
+  }
+
+  async function cargarMisOrdenes() {
+    try {
+      // Paciente ve sus propias órdenes; médico ve todas las de sus solicitudes
+      const endpoint = esMedico
+        ? '/api/laboratorio/ordenes/mis-solicitudes'
+        : '/api/laboratorio/ordenes/mis-ordenes';
+      const ordenes = await apiFetch(endpoint);
+      await cargarDetalleOrdenes(ordenes);
+    } catch (e) {
+      mostrarError('No se pudieron cargar los resultados.');
+    }
+  }
+
+  async function cargarPorPaciente() {
+    const pacId = document.getElementById('inputPacienteId').value;
+    if (!pacId) return;
+    try {
+      // El médico puede ver las órdenes de un paciente específico
+      const ordenes = await apiFetch('/laboratorio/ordenes?pacienteId=' + pacId);
+      await cargarDetalleOrdenes(ordenes);
+    } catch (e) {
+      mostrarError('No se encontraron órdenes para ese paciente.');
+    }
+  }
+
+  async function cargarDetalleOrdenes(ordenes) {
+    if (!ordenes.length) {
+      todasOrdenes = [];
+      renderOrdenes([]);
+      actualizarStats([]);
+      return;
+    }
+    // Cargar detalle de cada orden para obtener resultados individuales
+    const detalles = await Promise.all(
+      ordenes.map(o => apiFetch('/laboratorio/ordenes/' + o.id).catch(() => null))
+    );
+    todasOrdenes = detalles.filter(Boolean);
+    renderOrdenes(todasOrdenes);
+    actualizarStats(todasOrdenes);
+    mostrarAlertaCriticos(todasOrdenes);
+  }
+
+  function actualizarStats(ordenes) {
+    let normales = 0, anormales = 0, criticos = 0;
+    ordenes.forEach(o => {
+      o.resultados.forEach(r => {
+        if (r.estadoResultado === 'NORMAL')   normales++;
+        if (r.estadoResultado === 'ANORMAL')  anormales++;
+        if (r.estadoResultado === 'CRITICO')  criticos++;
+      });
+    });
+    document.getElementById('statOrdenes').textContent  = ordenes.length;
+    document.getElementById('statNormales').textContent  = normales;
+    document.getElementById('statAnormales').textContent = anormales;
+    document.getElementById('statCriticos').textContent  = criticos;
+  }
+
+  function mostrarAlertaCriticos(ordenes) {
+    const criticos = [];
+    ordenes.forEach(o => {
+      o.resultados.forEach(r => {
+        if (r.estadoResultado === 'CRITICO') criticos.push(r.nombreExamen);
+      });
+    });
+    const alerta = document.getElementById('alertaCriticos');
+    if (criticos.length) {
+      document.getElementById('alertaCriticosTexto').textContent =
+        `Resultado(s) CRÍTICO(S) que requieren atención inmediata: ${criticos.join(', ')}`;
+      alerta.style.display = 'flex';
+    } else {
+      alerta.style.display = 'none';
+    }
+  }
+
+  function filtrar() {
+    const q      = document.getElementById('buscar').value.toLowerCase();
+    const estado = document.getElementById('filtroEstado').value;
+
+    const filtradas = todasOrdenes.map(orden => {
+      // Filtrar los resultados de cada orden
+      const resultadosFilt = orden.resultados.filter(r => {
+        const matchEstado = !estado || r.estadoResultado === estado;
+        const matchQ      = !q
+          || r.nombreExamen.toLowerCase().includes(q)
+          || (r.loincCodigo || '').toLowerCase().includes(q)
+          || (orden.codigoOrden || '').toLowerCase().includes(q);
+        return matchEstado && matchQ;
+      });
+      return { ...orden, resultados: resultadosFilt };
+    }).filter(o => o.resultados.length > 0);
+
+    renderOrdenes(filtradas);
+  }
+
+  function renderOrdenes(ordenes) {
+    const contenedor = document.getElementById('listaOrdenes');
+    if (!ordenes.length) {
+      contenedor.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon">🔬</div>
+          <p>No hay resultados que mostrar.</p>
+        </div>`;
+      return;
+    }
+
+    contenedor.innerHTML = ordenes.map((orden, idx) => {
+      // Estado general de la orden según el peor resultado
+      const estadoOrden = estadoGeneral(orden.resultados);
+      const pendientes  = orden.resultados.filter(r => r.estadoResultado === 'PENDIENTE').length;
+      const fecha       = new Date(orden.fechaSolicitud).toLocaleDateString('es-CO', { day:'2-digit', month:'short', year:'numeric' });
+
+      const resultadosHtml = orden.resultados.map(r => {
+        const valor = r.valorResultado
+          ? `${r.valorResultado} ${r.unidadMedida || ''}`
+          : '<span style="color:var(--gray-400);font-style:italic;font-size:0.82rem;">Pendiente</span>';
+        const ref = r.rangoReferencia
+          ? `Ref: ${r.rangoReferencia}`
+          : '';
+        return `
+          <div class="resultado-row">
+            <div class="resultado-indicador ind-${r.estadoResultado || 'PENDIENTE'}"></div>
+            <div class="resultado-nombre">
+              <strong>${r.nombreExamen}</strong>
+              <span>${r.loincCodigo || ''}</span>
+            </div>
+            <div class="resultado-ref">${ref}</div>
+            <div class="resultado-valor">${valor}</div>
+            <div style="min-width:100px;text-align:right;">
+              <span class="estado-badge estado-${r.estadoResultado || 'PENDIENTE'}">
+                ${iconEstado(r.estadoResultado)} ${r.estadoResultado || 'PENDIENTE'}
+              </span>
+            </div>
+          </div>`;
+      }).join('');
+
+      const subtitulo = esMedico
+        ? `Paciente: ${orden.pacienteNombre} · ${fecha}`
+        : `${fecha}`;
+
+      return `
+        <div class="orden-card">
+          <div class="orden-header" id="hdr-${idx}" onclick="toggleOrden(${idx})">
+            <div>
+              <div class="orden-titulo">
+                <span style="font-family:monospace;font-size:0.82rem;color:var(--gray-400);">${orden.codigoOrden || '#' + orden.id}</span>
+                &nbsp;·&nbsp;
+                ${orden.resultados.length} examen(es)
+                ${pendientes > 0 ? `<span class="badge badge-warning" style="margin-left:6px;">${pendientes} pendiente(s)</span>` : ''}
+              </div>
+              <div class="orden-meta">${subtitulo}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span class="estado-badge estado-${estadoOrden}">${iconEstado(estadoOrden)} ${estadoOrden}</span>
+              <span class="orden-chevron">▼</span>
+            </div>
+          </div>
+          <div class="orden-body" id="body-${idx}">
+            <div style="padding-top:10px;">${resultadosHtml}</div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function toggleOrden(idx) {
+    const hdr  = document.getElementById('hdr-' + idx);
+    const body = document.getElementById('body-' + idx);
+    hdr.classList.toggle('open');
+    body.classList.toggle('open');
+  }
+
+  function estadoGeneral(resultados) {
+    if (resultados.some(r => r.estadoResultado === 'CRITICO'))  return 'CRITICO';
+    if (resultados.some(r => r.estadoResultado === 'ANORMAL'))  return 'ANORMAL';
+    if (resultados.every(r => r.estadoResultado === 'NORMAL'))  return 'NORMAL';
+    return 'PENDIENTE';
+  }
+
+  function iconEstado(estado) {
+    const icons = { NORMAL:'✅', ANORMAL:'⚠️', CRITICO:'🔴', PENDIENTE:'⏳' };
+    return icons[estado] || '⏳';
+  }
+
+  function mostrarError(msg) {
+    document.getElementById('listaOrdenes').innerHTML = `
+      <div class="empty-state">
+        <div class="empty-icon">⚠️</div>
+        <p style="color:var(--danger);">${msg}</p>
+      </div>`;
+  }
+
+  function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('open');
+    document.getElementById('overlay').classList.toggle('show');
+  }
+  document.getElementById('overlay').addEventListener('click', () => {
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('overlay').classList.remove('show');
+  });
+
+  // Carga inicial
+  cargarMisOrdenes();
+</script>
+</body>
+</html>

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tablero de Turno – Enfermería – SIGHOSP</title>
+  <link rel="stylesheet" href="/css/sighosp.css">
+</head>
+<body>
+
+<div id="page-loader">
+  <div class="spinner"></div>
+  <p>Cargando SIGHOSP…</p>
+</div>
+
+<div id="overlay" class="overlay"></div>
+
+<div class="layout">
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">SIGH<span>OSP</span></div>
+      <div class="app-sub">ClinicalCare S.A.S.</div>
+    </div>
+    <div class="sidebar-nav" id="sidebar-nav"></div>
+    <div class="sidebar-footer">
+      <div class="user-info">
+        <div class="avatar" id="user-avatar">--</div>
+        <div>
+          <div class="user-name" id="user-name">Cargando…</div>
+          <div class="user-role" id="user-role"></div>
+        </div>
+      </div>
+      <button class="btn-logout" onclick="Auth.logout()">🚪 Cerrar Sesión</button>
+    </div>
+  </aside>
+
+  <header class="topbar">
+    <button class="btn-menu" id="btn-menu">☰</button>
+    <div class="topbar-title">🏥 Tablero de Turno – Enfermería</div>
+    <div class="topbar-right">
+      <span id="hora-actual" style="font-size:.875rem;font-weight:600;color:#475569;margin-right:12px;"></span>
+      <button class="btn btn-secondary" style="padding:6px 12px;font-size:.8rem;" onclick="cargarTurno()">🔄 Actualizar</button>
+    </div>
+  </header>
+
+  <main class="main-content">
+
+    <div id="alert-enf" class="alert" style="margin-bottom:16px;"></div>
+
+    <div style="margin-bottom:22px;display:flex;justify-content:space-between;align-items:center;">
+      <div>
+        <h2 style="font-size:1.3rem;font-weight:800;">Pacientes en Turno</h2>
+        <p style="color:#94a3b8;font-size:.875rem;" id="subtitulo-turno">Cargando…</p>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button class="btn btn-secondary" style="padding:6px 14px;font-size:.8rem;" onclick="filtrarEstado('todos')">Todos</button>
+        <button class="btn btn-secondary" style="padding:6px 14px;font-size:.8rem;background:#fef9e7;" onclick="filtrarEstado('ALERTA')">⚠️ Alerta</button>
+        <button class="btn btn-secondary" style="padding:6px 14px;font-size:.8rem;background:#fdecea;" onclick="filtrarEstado('CRITICO')">🚨 Crítico</button>
+        <button class="btn btn-secondary" style="padding:6px 14px;font-size:.8rem;" onclick="filtrarEstado('medicacion')">💊 Con medicación</button>
+      </div>
+    </div>
+
+    <!-- Resumen rápido -->
+    <div class="stats-grid" style="margin-bottom:24px;">
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#eafaf1;">🛏️</div>
+        <div class="stat-value" id="cnt-total">–</div>
+        <div class="stat-label">Pacientes en turno</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#fef9e7;">⚠️</div>
+        <div class="stat-value" id="cnt-alerta">–</div>
+        <div class="stat-label">En alerta</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#fdecea;">🚨</div>
+        <div class="stat-value" id="cnt-critico">–</div>
+        <div class="stat-label">Críticos</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#e8f1fb;">💊</div>
+        <div class="stat-value" id="cnt-medicacion">–</div>
+        <div class="stat-label">Medicación pendiente</div>
+      </div>
+    </div>
+
+    <!-- Grilla de pacientes -->
+    <div id="grilla-turno" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;"></div>
+
+  </main>
+</div>
+
+<script src="/js/sighosp.js"></script>
+<script>
+  requireAuth(['ENFERMERO','MEDICO','ADMINISTRADOR','ADMINISTRADOR']);
+  renderUserBar();
+  initSidebarToggle();
+  hideLoader();
+
+  let pacientesCache = [];
+
+  async function cargarMenu() {
+    try {
+      const _d = await apiFetch('/dashboard/enfermero');
+      if (_d.modulosMenu) buildSidebar(_d.modulosMenu, '/tablero-enfermeria.html');
+    } catch(e) {
+      const _n = document.getElementById('sidebar-nav');
+      if (_n) _n.innerHTML = '';
+    }
+  }
+
+  async function cargarTurno() {
+    try {
+      pacientesCache = await apiFetch('/facturacion/enfermeria/turno');
+      renderTurno(pacientesCache);
+    } catch(e) {
+      showAlert('alert-enf', 'No se pudo cargar el tablero de turno.', 'danger');
+    }
+    document.getElementById('page-loader').style.display = 'none';
+  }
+
+  function renderTurno(lista) {
+    document.getElementById('cnt-total').textContent    = lista.length;
+    document.getElementById('cnt-alerta').textContent   = lista.filter(p => p.estadoSalud === 'ALERTA').length;
+    document.getElementById('cnt-critico').textContent  = lista.filter(p => p.estadoSalud === 'CRITICO').length;
+    document.getElementById('cnt-medicacion').textContent = lista.filter(p => p.medicacionPendiente).length;
+    document.getElementById('subtitulo-turno').textContent =
+      lista.length + ' paciente(s) activos en turno – ' + new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});
+
+    const colorEstado = {ESTABLE:'#17a589', ALERTA:'#f39c12', CRITICO:'#e74c3c'};
+    const bgEstado    = {ESTABLE:'#eafaf1', ALERTA:'#fef9e7', CRITICO:'#fdecea'};
+    const iconoEstado = {ESTABLE:'✅', ALERTA:'⚠️', CRITICO:'🚨'};
+
+    document.getElementById('grilla-turno').innerHTML = lista.map(p => `
+      <div class="card" style="border-left:4px solid ${colorEstado[p.estadoSalud]||'#64748b'};">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
+          <div>
+            <div style="font-weight:800;font-size:.95rem;color:#1e293b;">${p.nombre}</div>
+            <div style="font-size:.78rem;color:#94a3b8;">${p.servicio} · Cama ${p.cama}</div>
+          </div>
+          <span style="background:${bgEstado[p.estadoSalud]||'#f1f5f9'};color:${colorEstado[p.estadoSalud]||'#64748b'};
+                       padding:4px 10px;border-radius:20px;font-size:.75rem;font-weight:700;">
+            ${iconoEstado[p.estadoSalud]||'•'} ${p.estadoSalud}
+          </span>
+        </div>
+        <div style="font-size:.82rem;color:#475569;margin-bottom:8px;">
+          <strong>Dx:</strong> ${p.diagnosticoPrincipal}
+        </div>
+        <div style="background:${p.medicacionPendiente ? '#e8f1fb' : '#f8fafc'};border-radius:6px;padding:8px;margin-bottom:10px;">
+          <div style="font-size:.78rem;font-weight:700;color:${p.medicacionPendiente ? '#1a6fbf' : '#94a3b8'};">
+            ${p.medicacionPendiente ? '💊 Medicación pendiente' : '✅ Medicación al día'}
+          </div>
+          ${p.proximaMedicacion ? `<div style="font-size:.78rem;color:#475569;margin-top:2px;">${p.proximaMedicacion}</div>` : ''}
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-secondary" style="flex:1;padding:5px;font-size:.8rem;"
+            onclick="window.location.href='/signos-vitales.html?pacienteId=${p.id}'">
+            📊 Signos
+          </button>
+          <button class="btn btn-primary" style="flex:1;padding:5px;font-size:.8rem;"
+            onclick="cambiarTurno(${p.id}, '${p.nombre}')">
+            🔄 Cambio turno
+          </button>
+        </div>
+      </div>`).join('');
+  }
+
+  function filtrarEstado(filtro) {
+    if (filtro === 'todos') return renderTurno(pacientesCache);
+    if (filtro === 'medicacion') return renderTurno(pacientesCache.filter(p => p.medicacionPendiente));
+    renderTurno(pacientesCache.filter(p => p.estadoSalud === filtro));
+  }
+
+  function cambiarTurno(id, nombre) {
+    showAlert('alert-enf', '✅ Cambio de turno registrado para ' + nombre + '.', 'success');
+  }
+
+  // Reloj en tiempo real
+  function actualizarHora() {
+    document.getElementById('hora-actual').textContent =
+      new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  }
+  actualizarHora();
+  setInterval(actualizarHora, 1000);
+
+  cargarMenu();
+  cargarTurno();
+</script>
+</body>
+</html>

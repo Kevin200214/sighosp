@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mi Disponibilidad – SIGHOSP</title>
+  <link rel="stylesheet" href="/css/sighosp.css">
+  <style>
+    .dia-card{background:#fff;border:1.5px solid #e2e8f0;border-radius:10px;padding:16px;margin-bottom:10px;transition:border-color .2s;}
+    .dia-card.activo{border-color:#1a6fbf;background:#f0f7ff;}
+    .dia-header{display:flex;align-items:center;gap:12px;margin-bottom:10px;}
+    .dia-nombre{font-weight:700;font-size:.95rem;flex:1;}
+    .toggle-switch{position:relative;width:44px;height:24px;flex-shrink:0;}
+    .toggle-switch input{opacity:0;width:0;height:0;}
+    .toggle-slider{position:absolute;inset:0;background:#cbd5e1;border-radius:12px;cursor:pointer;transition:.2s;}
+    .toggle-slider::before{content:'';position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;}
+    input:checked + .toggle-slider{background:#1a6fbf;}
+    input:checked + .toggle-slider::before{transform:translateX(20px);}
+    .horas-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+    .slot-preview{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+    .slot-chip{background:#e8f1fb;color:#1a6fbf;padding:3px 9px;border-radius:12px;font-size:.75rem;font-weight:600;}
+  </style>
+</head>
+<body>
+<div id="page-loader"><div class="spinner"></div><p>Cargando disponibilidad…</p></div>
+<div id="overlay" class="overlay"></div>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header"><div class="logo">SIGH<span>OSP</span></div><div class="app-sub">ClinicalCare S.A.S.</div></div>
+    <div class="sidebar-nav" id="sidebar-nav"></div>
+    <div class="sidebar-footer">
+      <div class="user-info"><div class="avatar" id="user-avatar">--</div><div><div class="user-name" id="user-name"></div><div class="user-role" id="user-role"></div></div></div>
+      <button class="btn-logout" onclick="Auth.logout()">🚪 Cerrar Sesión</button>
+    </div>
+  </aside>
+
+  <header class="topbar">
+    <button class="btn-menu" id="btn-menu">☰</button>
+    <div class="topbar-title">⚙️ Mi Disponibilidad</div>
+    <div class="topbar-right">
+      <div class="avatar" id="topbar-avatar" style="width:32px;height:32px;font-size:.8rem;"></div>
+      <span id="topbar-username" style="font-size:.875rem;font-weight:600;color:#475569;"></span>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <div id="alert-main" class="alert"></div>
+
+    <div style="margin-bottom:20px;">
+      <h2 style="font-size:1.1rem;font-weight:800;">Configura tus horarios de atención</h2>
+      <p style="color:#94a3b8;font-size:.875rem;margin-top:4px;">Activa los días y define los horarios en los que aceptas citas. Los pacientes solo podrán agendar en los slots disponibles.</p>
+    </div>
+
+    <div id="dias-container">
+      <div class="spinner"></div>
+    </div>
+
+    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
+      <button class="btn btn-secondary" onclick="cargarDisponibilidad()">↺ Restablecer</button>
+      <button class="btn btn-primary btn-lg" id="btn-guardar" onclick="guardarDisponibilidad()">💾 Guardar configuración</button>
+    </div>
+  </main>
+</div>
+
+<script src="/js/sighosp.js"></script>
+<script>
+if (!requireAuth(['MEDICO','ENFERMERO'])) {}
+renderUserBar(); initSidebarToggle();
+
+(async () => {
+    try {
+      const _d = await apiFetch('/dashboard/medico');
+      if (_d.modulosMenu) buildSidebar(_d.modulosMenu, '/disponibilidad-medico.html');
+    } catch(e) {
+      const _n = document.getElementById('sidebar-nav');
+      if (_n) _n.innerHTML = '';
+    }
+  })();
+
+const DIAS_ES = {
+  MONDAY:'Lunes', TUESDAY:'Martes', WEDNESDAY:'Miércoles',
+  THURSDAY:'Jueves', FRIDAY:'Viernes', SATURDAY:'Sábado', SUNDAY:'Domingo'
+};
+const DIAS_ORDER = ['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY'];
+
+// Estado local del formulario
+let config = {};
+DIAS_ORDER.forEach(d => {
+  config[d] = {activo: false, horaInicio: '08:00', horaFin: '12:00'};
+});
+
+async function cargarDisponibilidad() {
+  document.getElementById('dias-container').innerHTML = '<div class="spinner"></div>';
+  try {
+    const data = await apiFetch('/citas/disponibilidad');
+    // Resetear config
+    DIAS_ORDER.forEach(d => { config[d] = {activo:false, horaInicio:'08:00', horaFin:'12:00'}; });
+    data.forEach(d => {
+      if (config[d.diaSemana] !== undefined) {
+        config[d.diaSemana] = {activo: d.activo, horaInicio: d.horaInicio, horaFin: d.horaFin};
+      }
+    });
+    renderDias();
+  } catch(e) {
+    showAlert('alert-main', 'Error al cargar la disponibilidad.', 'error');
+    renderDias(); // Mostrar vacío de todas formas
+  }
+  hideLoader();
+}
+
+function renderDias() {
+  const cont = document.getElementById('dias-container');
+  cont.innerHTML = DIAS_ORDER.map(dia => {
+    const c = config[dia];
+    return `
+    <div class="dia-card ${c.activo ? 'activo' : ''}" id="card-${dia}">
+      <div class="dia-header">
+        <div class="dia-nombre">${DIAS_ES[dia]}</div>
+        <label class="toggle-switch">
+          <input type="checkbox" id="toggle-${dia}" ${c.activo ? 'checked' : ''}
+            onchange="toggleDia('${dia}', this.checked)">
+          <span class="toggle-slider"></span>
+        </label>
+      </div>
+      <div id="horario-${dia}" style="${c.activo ? '' : 'display:none;'}">
+        <div class="horas-row">
+          <div class="form-group" style="margin-bottom:8px;">
+            <label style="font-size:.78rem;">Hora inicio</label>
+            <input type="time" id="inicio-${dia}" value="${c.horaInicio}"
+              onchange="actualizarHora('${dia}')" min="06:00" max="20:00">
+          </div>
+          <div class="form-group" style="margin-bottom:8px;">
+            <label style="font-size:.78rem;">Hora fin</label>
+            <input type="time" id="fin-${dia}" value="${c.horaFin}"
+              onchange="actualizarHora('${dia}')" min="06:00" max="21:00">
+          </div>
+        </div>
+        <div id="preview-${dia}" class="slot-preview"></div>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Renderizar previews de slots
+  DIAS_ORDER.forEach(dia => { if(config[dia].activo) renderPreview(dia); });
+}
+
+function toggleDia(dia, activo) {
+  config[dia].activo = activo;
+  document.getElementById('card-' + dia).className = 'dia-card' + (activo ? ' activo' : '');
+  const horario = document.getElementById('horario-' + dia);
+  horario.style.display = activo ? '' : 'none';
+  if (activo) renderPreview(dia);
+}
+
+function actualizarHora(dia) {
+  config[dia].horaInicio = document.getElementById('inicio-' + dia).value;
+  config[dia].horaFin    = document.getElementById('fin-'    + dia).value;
+  renderPreview(dia);
+}
+
+function renderPreview(dia) {
+  const c = config[dia];
+  const preview = document.getElementById('preview-' + dia);
+  if (!preview) return;
+  // Generar slots de 30 min para vista previa
+  const slots = [];
+  const [h1, m1] = c.horaInicio.split(':').map(Number);
+  const [h2, m2] = c.horaFin.split(':').map(Number);
+  let mins = h1*60 + m1;
+  const fin = h2*60 + m2;
+  while (mins + 30 <= fin) {
+    const hh = String(Math.floor(mins/60)).padStart(2,'0');
+    const mm = String(mins%60).padStart(2,'0');
+    slots.push(hh + ':' + mm);
+    mins += 30;
+  }
+  preview.innerHTML = slots.length
+    ? `<p style="font-size:.72rem;color:#94a3b8;width:100%;margin-bottom:4px;">${slots.length} slots de 30 min:</p>` +
+      slots.map(s => `<span class="slot-chip">${s}</span>`).join('')
+    : `<p style="font-size:.75rem;color:#e74c3c;">El rango de horas no es válido.</p>`;
+}
+
+async function guardarDisponibilidad() {
+  setLoading('btn-guardar', true, '⏳ Guardando…');
+  hideAlert('alert-main');
+
+  // Validar horas
+  let hayError = false;
+  DIAS_ORDER.forEach(dia => {
+    const c = config[dia];
+    if (c.activo) {
+      const [h1] = c.horaInicio.split(':').map(Number);
+      const [h2] = c.horaFin.split(':').map(Number);
+      if (h2 <= h1) { hayError = true; }
+    }
+  });
+  if (hayError) {
+    showAlert('alert-main', 'Verifica que la hora de fin sea posterior a la hora de inicio en todos los días activos.', 'error');
+    setLoading('btn-guardar', false, '💾 Guardar configuración');
+    return;
+  }
+
+  const payload = DIAS_ORDER.map(dia => ({
+    diaSemana: dia,
+    horaInicio: config[dia].horaInicio,
+    horaFin: config[dia].horaFin,
+    activo: config[dia].activo
+  }));
+
+  try {
+    await apiFetch('/citas/disponibilidad', {
+      method: 'POST', body: JSON.stringify(payload)
+    });
+    showAlert('alert-main', '✅ Disponibilidad guardada exitosamente. Los pacientes podrán ver tus horarios al agendar.', 'success');
+  } catch(e) {
+    showAlert('alert-main', e.mensaje || 'Error al guardar la disponibilidad.', 'error');
+  } finally {
+    setLoading('btn-guardar', false, '💾 Guardar configuración');
+  }
+}
+
+cargarDisponibilidad();
+</script>
+</body>
+</html>

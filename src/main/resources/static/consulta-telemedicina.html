@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Videoconsulta – SIGHOSP</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0a0f1a; color: white; font-family: system-ui, -apple-system, sans-serif; height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+
+  .topbar {
+    background: rgba(10,15,26,0.95); backdrop-filter: blur(12px);
+    border-bottom: 1px solid #1e3a5f;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 20px; flex-shrink: 0; z-index: 10;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 14px; }
+  .topbar-brand { font-weight: 700; color: #60a5fa; font-size: 0.9rem; }
+  .timer-badge { background: #1e293b; border: 1px solid #334155; border-radius: 20px; padding: 4px 14px; font-family: monospace; font-size: 1rem; color: #e2e8f0; }
+  .record-dot { width: 8px; height: 8px; background: #ef4444; border-radius: 50%; animation: blink 1s infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+  .call-info { font-size: 0.82rem; color: #94a3b8; }
+  .topbar-right { display: flex; align-items: center; gap: 10px; }
+
+  .main { display: flex; flex: 1; overflow: hidden; }
+
+  /* Área de video — Daily iframe ocupa todo el espacio */
+  .video-area { flex: 1; position: relative; background: #050a12; display: flex; flex-direction: column; }
+
+  #daily-frame {
+    width: 100%; flex: 1; border: none;
+    display: none;
+  }
+
+  /* Pantalla de espera antes de unirse */
+  #pantallaEspera {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 16px; padding: 24px; text-align: center;
+  }
+  #pantallaEspera h2 { font-size: 1.3rem; color: #e2e8f0; }
+  #pantallaEspera p  { font-size: 0.9rem; color: #94a3b8; max-width: 400px; }
+  .sala-info {
+    background: #1e293b; border: 1px solid #334155; border-radius: 12px;
+    padding: 16px 24px; margin: 8px 0;
+  }
+  .sala-codigo { font-size: 1.4rem; font-family: monospace; color: #60a5fa; letter-spacing: 2px; }
+  .sala-label  { font-size: 0.75rem; color: #64748b; margin-bottom: 4px; }
+  .btn-unirse {
+    background: #2563eb; color: white; border: none; border-radius: 10px;
+    padding: 14px 40px; font-size: 1rem; font-weight: 700; cursor: pointer;
+    transition: background 0.2s;
+  }
+  .btn-unirse:hover { background: #1d4ed8; }
+  .btn-unirse:disabled { background: #475569; cursor: not-allowed; }
+  .btn-copiar-link {
+    background: transparent; color: #60a5fa; border: 1px solid #3b82f6;
+    border-radius: 8px; padding: 8px 20px; font-size: 0.85rem; cursor: pointer;
+  }
+  .btn-copiar-link:hover { background: #1e3a5f; }
+
+  /* Sidebar */
+  .sidebar {
+    width: 320px; flex-shrink: 0;
+    background: #0f172a; border-left: 1px solid #1e3a5f;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .sidebar-tabs { display: flex; border-bottom: 1px solid #1e3a5f; flex-shrink: 0; }
+  .stab {
+    flex: 1; padding: 12px 8px; text-align: center;
+    font-size: 0.78rem; font-weight: 600; color: #64748b;
+    cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.15s;
+  }
+  .stab.active { color: #60a5fa; border-bottom-color: #3b82f6; }
+  .stab-content { display: none; flex: 1; overflow-y: auto; padding: 14px; }
+  .stab-content.active { display: flex; flex-direction: column; gap: 10px; }
+
+  .hce-card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 12px; }
+  .hce-card h5 { font-size: 0.72rem; color: #64748b; text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 8px; }
+  .hce-row { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid #334155; font-size: 0.82rem; }
+  .hce-row:last-child { border-bottom: none; }
+  .hce-row label { color: #64748b; }
+  .hce-row span { color: #e2e8f0; font-weight: 500; text-align: right; max-width: 60%; }
+  .btn-accion {
+    background: linear-gradient(135deg, #1e40af, #2563eb);
+    border: none; border-radius: 8px; color: white;
+    padding: 10px; width: 100%; cursor: pointer;
+    font-size: 0.85rem; font-weight: 600; transition: opacity 0.15s;
+  }
+  .btn-accion:hover { opacity: 0.9; }
+  .btn-accion.secondary { background: linear-gradient(135deg, #5b21b6, #7c3aed); }
+
+  .notas-area {
+    background: #0f172a; border: 1px solid #334155; border-radius: 8px;
+    padding: 8px; width: 100%; color: #e2e8f0;
+    font-family: inherit; font-size: 0.82rem; resize: vertical;
+    min-height: 80px; outline: none;
+  }
+  .notas-area:focus { border-color: #3b82f6; }
+
+  .chat-messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 4px 0; }
+  .chat-bubble { max-width: 85%; border-radius: 14px; padding: 8px 12px; font-size: 0.82rem; line-height: 1.4; }
+  .chat-bubble.yo    { background: #1e40af; align-self: flex-end; }
+  .chat-bubble.otro  { background: #1e293b; align-self: flex-start; }
+  .chat-bubble.sistema { background: rgba(30,41,59,0.5); align-self: center; font-size: 0.75rem; color: #94a3b8; border-radius: 20px; padding: 4px 12px; }
+  .chat-bubble .hora { font-size: 0.65rem; color: rgba(255,255,255,0.4); margin-top: 3px; }
+  .chat-bubble .autor { font-size: 0.68rem; color: #60a5fa; margin-bottom: 2px; font-weight: 600; }
+  .chat-input-wrap { display: flex; gap: 6px; padding: 10px 14px; border-top: 1px solid #1e3a5f; flex-shrink: 0; background: #0f172a; }
+  .chat-input-wrap input { flex: 1; background: #1e293b; border: 1px solid #334155; border-radius: 20px; padding: 8px 14px; color: #e2e8f0; font-size: 0.82rem; outline: none; }
+  .chat-input-wrap input:focus { border-color: #3b82f6; }
+  .btn-send { width: 36px; height: 36px; border-radius: 50%; border: none; background: #2563eb; color: white; cursor: pointer; font-size: 0.9rem; display: flex; align-items: center; justify-content: center; }
+
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 10px 18px; font-size: 0.85rem; color: #e2e8f0; z-index: 200; opacity: 0; transition: opacity 0.3s; white-space: nowrap; }
+  .toast.show { opacity: 1; }
+
+  #estadoConexion { font-size: 0.8rem; color: #94a3b8; margin-top: 8px; }
+</style>
+</head>
+<body>
+
+<!-- Topbar -->
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="topbar-brand">🏥 SIGHOSP</div>
+    <div class="record-dot"></div>
+    <div class="timer-badge" id="timerConsulta">00:00</div>
+    <div class="call-info" id="infoConsulta">Cargando...</div>
+  </div>
+  <div class="topbar-right">
+    <span style="font-size:0.82rem;color:#94a3b8;" id="navNombre"></span>
+  </div>
+</div>
+
+<!-- Cuerpo -->
+<div class="main">
+
+  <!-- Área de video -->
+  <div class="video-area">
+
+    <!-- Pantalla de espera / unirse -->
+    <div id="pantallaEspera">
+      <div style="font-size:3rem;">📹</div>
+      <h2>Videoconsulta en SIGHOSP</h2>
+      <p id="descEspera">Cargando información de la sala...</p>
+
+      <div class="sala-info" id="salaInfoBox" style="display:none;">
+        <div class="sala-label">Código de sala</div>
+        <div class="sala-codigo" id="codigoSalaDisplay">–</div>
+        <div style="font-size:0.75rem;color:#64748b;margin-top:6px;" id="linkSalaDisplay"></div>
+      </div>
+
+      <button class="btn-unirse" id="btnUnirse" onclick="unirseASala()" disabled>
+        🎥 Unirse a la videoconsulta
+      </button>
+      <button class="btn-copiar-link" id="btnCopiarLink" onclick="copiarLink()" style="display:none;">
+        🔗 Copiar enlace para el paciente
+      </button>
+      <div id="estadoConexion"></div>
+    </div>
+
+    <!-- Daily.co iframe (se muestra al unirse) -->
+    <iframe id="daily-frame" allow="camera; microphone; fullscreen; display-capture"></iframe>
+
+  </div>
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-tabs">
+      <div class="stab active" id="tab-hce"   onclick="abrirTab('hce')">🗂 Consulta</div>
+      <div class="stab"        id="tab-notas" onclick="abrirTab('notas')">📝 Notas</div>
+      <div class="stab"        id="tab-chat"  onclick="abrirTab('chat')">💬 Chat</div>
+    </div>
+
+    <div class="stab-content active" id="content-hce">
+      <div class="hce-card">
+        <h5>Información de la cita</h5>
+        <div class="hce-row"><label>Paciente</label><span id="hcePaciente">–</span></div>
+        <div class="hce-row"><label>Médico</label><span id="hceMedico">–</span></div>
+        <div class="hce-row"><label>Especialidad</label><span id="hceEsp">–</span></div>
+        <div class="hce-row"><label>Sala</label><span id="hceSala" style="font-family:monospace;font-size:0.75rem;">–</span></div>
+      </div>
+      <button class="btn-accion" onclick="irAConsultaMedica()">✏️ Abrir Historia Clínica</button>
+      <button class="btn-accion secondary" onclick="irAPrescripcion()">💊 Emitir Prescripción</button>
+      <button class="btn-accion" onclick="irALabor()" style="background:linear-gradient(135deg,#065f46,#059669);">🧪 Orden de Laboratorio</button>
+    </div>
+
+    <div class="stab-content" id="content-notas">
+      <div style="font-size:0.78rem;color:#64748b;margin-bottom:4px;">Notas de la consulta</div>
+      <textarea class="notas-area" id="notasTexto" placeholder="Escribe aquí tus notas..."></textarea>
+      <button class="btn-accion" onclick="copiarNotas()">📋 Copiar notas</button>
+      <button class="btn-accion secondary" onclick="limpiarNotas()">🗑 Limpiar</button>
+    </div>
+
+    <div class="stab-content" id="content-chat" style="padding:0;display:none;flex-direction:column;">
+      <div class="chat-messages" id="chatMessages" style="padding:14px;flex:1;"></div>
+      <div class="chat-input-wrap">
+        <input id="chatInput" type="text" placeholder="Mensaje..." onkeydown="if(event.key==='Enter')enviarMensaje()">
+        <button class="btn-send" onclick="enviarMensaje()">▶</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="/js/sighosp.js"></script>
+<script>
+// ── Guardas de seguridad ──────────────────────────────────────────────────
+if (typeof requireAuth   === 'undefined') window.requireAuth   = () => true;
+if (typeof Auth          === 'undefined') window.Auth          = { token: () => null, user: () => null, logout: () => { location.href='/login.html'; } };
+if (typeof apiFetch      === 'undefined') window.apiFetch      = (url, opts) => fetch(url, opts).then(r => r.json());
+
+if (!requireAuth(['MEDICO','PACIENTE','ENFERMERO','ADMINISTRADOR'])) { /* redirige */ }
+
+const DAILY_ROOM_URL = 'https://sighosp.daily.co/consulta-sighosp';
+
+const token  = Auth.token();
+const user   = Auth.user() || {};
+const citaId = new URLSearchParams(location.search).get('citaId');
+
+document.getElementById('navNombre').textContent = user.nombre || '';
+
+let segundos = 0;
+let roomUrl  = null;
+let dataSala = null;
+
+// ── Timer ─────────────────────────────────────────────────────────────────
+setInterval(() => {
+  segundos++;
+  const m = String(Math.floor(segundos/60)).padStart(2,'0');
+  const s = String(segundos%60).padStart(2,'0');
+  document.getElementById('timerConsulta').textContent = m+':'+s;
+}, 1000);
+
+// ── Inicializar ───────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  cargarSala();
+  const notasSaved = sessionStorage.getItem('tele_notas');
+  if (notasSaved) document.getElementById('notasTexto').value = notasSaved;
+});
+
+// ── Cargar o crear sala en Daily.co ──────────────────────────────────────
+async function cargarSala() {
+  const estado = document.getElementById('estadoConexion');
+
+  // Intentar obtener datos de la cita desde sessionStorage
+  const sessionSala = sessionStorage.getItem('tele_sala');
+  if (sessionSala) {
+    dataSala = JSON.parse(sessionSala);
+    poblarUI(dataSala);
+  }
+
+  roomUrl = DAILY_ROOM_URL;
+
+  // Mostrar info de sala
+  document.getElementById('salaInfoBox').style.display = 'block';
+  document.getElementById('codigoSalaDisplay').textContent = 'consulta-sighosp';
+  document.getElementById('linkSalaDisplay').textContent = roomUrl;
+  document.getElementById('hceSala').textContent = 'consulta-sighosp';
+
+  // Mostrar botón copiar enlace
+  document.getElementById('btnCopiarLink').style.display = 'inline-block';
+
+  document.getElementById('descEspera').textContent =
+    '¡Sala lista! Haz clic en "Unirse" para iniciar la videoconsulta.';
+  document.getElementById('btnUnirse').disabled = false;
+  estado.textContent = '✅ Sala lista';
+}
+
+// ── Unirse a la sala ──────────────────────────────────────────────────────
+function unirseASala() {
+  if (!roomUrl) { mostrarToast('❌ Sala no disponible'); return; }
+
+  // Ocultar pantalla de espera y mostrar iframe
+  document.getElementById('pantallaEspera').style.display = 'none';
+  const frame = document.getElementById('daily-frame');
+  frame.style.display = 'block';
+
+  // Cargar Daily prebuilt UI en el iframe
+  frame.src = roomUrl + '?userName=' + encodeURIComponent(user.nombre || 'Usuario');
+
+  agregarMensajeSistema('Te has unido a la videoconsulta.');
+  mostrarToast('🎥 Conectado a la videoconsulta');
+
+  // Notificar al backend si hay citaId
+  if (citaId && token) {
+    fetch('/api/telemedicina/iniciar/' + citaId, {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + token }
+    }).catch(() => {});
+  }
+}
+
+// ── Copiar enlace para el paciente ────────────────────────────────────────
+function copiarLink() {
+  if (!roomUrl) return;
+  navigator.clipboard.writeText(roomUrl)
+    .then(() => mostrarToast('✅ Enlace copiado — compártelo con el paciente'))
+    .catch(() => {
+      prompt('Copia este enlace y compártelo con el paciente:', roomUrl);
+    });
+}
+
+// ── Poblar UI con datos de la cita ────────────────────────────────────────
+function poblarUI(sala) {
+  if (!sala) return;
+  document.getElementById('infoConsulta').textContent =
+    (sala.pacienteNombre || '') + (sala.medicoNombre ? ' · ' + sala.medicoNombre : '');
+  document.getElementById('hcePaciente').textContent = sala.pacienteNombre || '–';
+  document.getElementById('hceMedico').textContent   = sala.medicoNombre   || '–';
+  document.getElementById('hceEsp').textContent      = (sala.especialidad  || '–').replace(/_/g,' ');
+}
+
+// ── Tabs ──────────────────────────────────────────────────────────────────
+function abrirTab(nombre) {
+  document.querySelectorAll('.stab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.stab-content').forEach(c => {
+    c.classList.remove('active'); c.style.display = 'none';
+  });
+  document.getElementById('tab-'+nombre).classList.add('active');
+  const cont = document.getElementById('content-'+nombre);
+  cont.classList.add('active');
+  cont.style.display = 'flex';
+  if (nombre === 'chat') setTimeout(() => document.getElementById('chatInput').focus(), 50);
+}
+
+// ── Chat interno ──────────────────────────────────────────────────────────
+function enviarMensaje() {
+  const input = document.getElementById('chatInput');
+  const texto = input.value.trim();
+  if (!texto) return;
+  agregarMensajeChat(user.nombre || 'Yo', texto, 'yo');
+  input.value = '';
+}
+
+function agregarMensajeChat(quien, texto, tipo) {
+  const div  = document.getElementById('chatMessages');
+  const hora = new Date().toLocaleTimeString('es-CO', { hour:'2-digit', minute:'2-digit' });
+  const b    = document.createElement('div');
+  b.className = 'chat-bubble ' + tipo;
+  if (tipo !== 'sistema') {
+    b.innerHTML = `<div class="autor">${quien}</div>${texto}<div class="hora">${hora}</div>`;
+  } else {
+    b.textContent = texto;
+  }
+  div.appendChild(b);
+  div.scrollTop = div.scrollHeight;
+}
+
+function agregarMensajeSistema(texto) { agregarMensajeChat('', texto, 'sistema'); }
+
+// ── Notas ─────────────────────────────────────────────────────────────────
+function copiarNotas() {
+  const n = document.getElementById('notasTexto').value;
+  if (!n) { mostrarToast('⚠️ No hay notas'); return; }
+  navigator.clipboard.writeText(n).then(() => mostrarToast('✅ Notas copiadas'));
+}
+function limpiarNotas() {
+  if (confirm('¿Limpiar todas las notas?')) document.getElementById('notasTexto').value = '';
+}
+
+// ── Acciones consulta ─────────────────────────────────────────────────────
+function irAConsultaMedica() { location.href = '/hce-medico.html'; }
+function irAPrescripcion()   { location.href = '/prescripcion.html'; }
+function irALabor()          { location.href = '/laboratorio-medico.html'; }
+
+// ── Toast ─────────────────────────────────────────────────────────────────
+let toastTimeout;
+function mostrarToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ── Guardar notas ─────────────────────────────────────────────────────────
+window.addEventListener('beforeunload', () => {
+  sessionStorage.setItem('tele_notas', document.getElementById('notasTexto').value);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mi Dashboard – SIGHOSP ClinicalCare</title>
+  <link rel="stylesheet" href="/css/sighosp.css">
+</head>
+<body>
+
+<!-- F-07: Loader mientras se verifica sesión -->
+<div id="page-loader">
+  <div class="spinner"></div>
+  <p>Cargando SIGHOSP…</p>
+</div>
+
+<!-- Overlay para sidebar móvil (F-06) -->
+<div id="overlay" class="overlay"></div>
+
+<div class="layout">
+
+  <!-- F-06: Menú Lateral Responsivo -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">SIGH<span>OSP</span></div>
+      <div class="app-sub">ClinicalCare S.A.S.</div>
+    </div>
+    <div class="sidebar-nav" id="sidebar-nav">
+      <!-- Generado dinámicamente por JS -->
+      <div class="spinner" style="width:24px;height:24px;margin:20px auto;"></div>
+    </div>
+    <div class="sidebar-footer">
+      <div class="user-info">
+        <div class="avatar" id="user-avatar">--</div>
+        <div>
+          <div class="user-name" id="user-name">Cargando…</div>
+          <div class="user-role" id="user-role"></div>
+        </div>
+      </div>
+      <button class="btn-logout" onclick="Auth.logout()">🚪 Cerrar Sesión</button>
+    </div>
+  </aside>
+
+  <!-- Topbar (Navbar) -->
+  <header class="topbar">
+    <button class="btn-menu" id="btn-menu">☰</button>
+    <div class="topbar-title">🏠 Mi Dashboard</div>
+    <div class="topbar-right">
+      <div class="avatar" id="topbar-avatar" style="width:32px;height:32px;font-size:.8rem;">--</div>
+      <span id="topbar-username" style="font-size:.875rem;font-weight:600;color:#475569;"></span>
+    </div>
+  </header>
+
+  <!-- Contenido principal -->
+  <main class="main-content">
+
+    <div id="alert-dash" class="alert" style="margin-bottom:16px;"></div>
+
+    <!-- Bienvenida -->
+    <div style="margin-bottom:22px;">
+      <h2 style="font-size:1.3rem;font-weight:800;" id="bienvenida">Hola, cargando…</h2>
+      <p style="color:#94a3b8;font-size:.875rem;">Aquí tienes el resumen de tu salud</p>
+    </div>
+
+    <!-- F-04: Tarjetas de resumen -->
+    <div class="dashboard-grid" id="cards-container">
+
+      <!-- Tarjeta 1: Próxima Cita -->
+      <div class="card">
+        <div class="card-title">📅 Próxima Cita</div>
+        <div id="card-cita">
+          <div class="spinner"></div>
+        </div>
+      </div>
+
+      <!-- Tarjeta 2: Último Resultado de Laboratorio -->
+      <div class="card">
+        <div class="card-title">🧪 Último Resultado de Laboratorio</div>
+        <div id="card-lab">
+          <div class="spinner"></div>
+        </div>
+      </div>
+
+      <!-- Tarjeta 3: Medicamentos Activos -->
+      <div class="card">
+        <div class="card-title">💊 Medicamentos Activos</div>
+        <div id="card-meds">
+          <div class="spinner"></div>
+        </div>
+      </div>
+
+    </div><!-- .dashboard-grid -->
+
+  </main>
+</div>
+
+<script src="/js/sighosp.js"></script>
+<script>
+  // F-07: Protección de ruta – solo PACIENTE
+  if (!requireAuth(['PACIENTE'])) { /* redirige automáticamente */ }
+
+  renderUserBar();
+  initSidebarToggle();
+  hideLoader();
+
+  const u = Auth.user();
+  document.getElementById('bienvenida').textContent = `Hola, ${u.nombre.split(' ')[0]} 👋`;
+
+  // Cargar dashboard desde la API
+  async function cargarDashboard() {
+    try {
+      const data = await apiFetch('/dashboard/paciente');
+
+      // Poblar menú lateral (F-06)
+      buildSidebar(data.modulosMenu, '/dashboard-paciente.html');
+
+      // --- Tarjeta Próxima Cita ---
+      const c = data.proximaCita;
+      document.getElementById('card-cita').innerHTML = c ? `
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div style="font-size:1.4rem;font-weight:800;color:#1a6fbf;">${c.fecha}</div>
+          <div style="font-size:.95rem;color:#475569;">🕐 ${c.hora} &nbsp;|&nbsp; ${c.modalidad}</div>
+          <div style="font-size:.875rem;font-weight:600;">${c.medico}</div>
+          <div style="font-size:.8rem;color:#94a3b8;">${c.especialidad}</div>
+          <div style="margin-top:6px;">
+            <span class="badge ${c.estado === 'CONFIRMADA' ? 'badge-success' : 'badge-warning'}">${c.estado}</span>
+          </div>
+        </div>` :
+        '<p style="color:#94a3b8;font-size:.875rem;">No tienes citas programadas.</p>';
+
+      // --- Tarjeta Laboratorio ---
+      const lab = data.ultimoResultado;
+      document.getElementById('card-lab').innerHTML = lab ? `
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div style="font-size:.95rem;font-weight:700;">${lab.examen}</div>
+          <div style="font-size:.8rem;color:#94a3b8;">Fecha: ${lab.fecha}</div>
+          <div style="font-size:.875rem;color:#1e293b;">${lab.resultado}</div>
+          <div style="margin-top:4px;">
+            <span class="badge ${lab.estado === 'NORMAL' ? 'badge-success' : lab.estado === 'CRITICO' ? 'badge-danger' : 'badge-warning'}">${lab.estado}</span>
+          </div>
+        </div>` :
+        '<p style="color:#94a3b8;font-size:.875rem;">No hay resultados recientes.</p>';
+
+      // --- Tarjeta Medicamentos ---
+      const meds = data.medicamentosActivos;
+      if (meds && meds.length > 0) {
+        document.getElementById('card-meds').innerHTML = meds.map(m => `
+          <div class="med-item">
+            <div class="med-icon">💊</div>
+            <div>
+              <div class="med-name">${m.nombre}</div>
+              <div class="med-sub">${m.dosis} · ${m.frecuencia}</div>
+              <div class="med-sub">Hasta: ${m.hasta}</div>
+            </div>
+          </div>`).join('');
+      } else {
+        document.getElementById('card-meds').innerHTML =
+          '<p style="color:#94a3b8;font-size:.875rem;">No tienes medicamentos activos.</p>';
+      }
+
+    } catch(err) {
+      showAlert('alert-dash',
+        err.status === 403 ? 'No tienes permiso para ver este dashboard.' :
+        'Error al cargar los datos. Intenta recargar la página.', 'error');
+      document.getElementById('sidebar-nav').innerHTML = '';
+    }
+  }
+
+  cargarDashboard();
+</script>
+</body>
+</html>

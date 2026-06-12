@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Prescripción Médica – SIGHOSP</title>
+  <link rel="stylesheet" href="/css/sighosp.css">
+  <style>
+    .rx-header{background:linear-gradient(135deg,#1a6fbf 0%,#135499 100%);color:#fff;padding:20px 24px;border-radius:12px 12px 0 0;margin:-22px -22px 20px;}
+    .rx-logo{font-size:1.2rem;font-weight:800;letter-spacing:.03em;}
+    .rx-sub{font-size:.78rem;opacity:.8;margin-top:2px;}
+    .rx-body{padding:0;}
+    .rx-paciente{background:#f8fafc;border-radius:8px;padding:12px 14px;margin-bottom:16px;display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+    .rx-field-label{font-size:.72rem;font-weight:700;color:#94a3b8;text-transform:uppercase;}
+    .rx-field-value{font-size:.875rem;font-weight:600;color:#1e293b;}
+    .med-card{background:#fff;border:1.5px solid #e2e8f0;border-radius:10px;padding:14px 16px;margin-bottom:10px;position:relative;}
+    .med-card .btn-remove{position:absolute;top:10px;right:10px;background:none;border:none;color:#94a3b8;cursor:pointer;font-size:1.1rem;}
+    .med-card .btn-remove:hover{color:#e74c3c;}
+    .med-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+    @media(max-width:520px){.med-grid{grid-template-columns:1fr;}}
+    .rx-preview{background:#fff;border:2px solid #1a6fbf;border-radius:12px;padding:24px;display:none;}
+    .rx-preview.show{display:block;}
+    .rx-med-item{border-bottom:1px solid #f1f5f9;padding:10px 0;}
+    .rx-med-item:last-child{border-bottom:none;}
+    .rx-num{width:24px;height:24px;background:#1a6fbf;color:#fff;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;margin-right:8px;}
+    @media print{
+      .sidebar,.topbar,.btn-volver,.btn-nueva,.no-print{display:none!important;}
+      .main-content{margin:0!important;padding:16px!important;}
+      .rx-preview{border:1px solid #000;}
+    }
+  </style>
+</head>
+<body>
+<div id="page-loader"><div class="spinner"></div><p>Cargando…</p></div>
+<div id="overlay" class="overlay"></div>
+
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header"><div class="logo">SIGH<span>OSP</span></div><div class="app-sub">ClinicalCare S.A.S.</div></div>
+    <div class="sidebar-nav" id="sidebar-nav"></div>
+    <div class="sidebar-footer">
+      <div class="user-info"><div class="avatar" id="user-avatar">--</div><div><div class="user-name" id="user-name"></div><div class="user-role" id="user-role"></div></div></div>
+      <button class="btn-logout" onclick="Auth.logout()">🚪 Cerrar Sesión</button>
+    </div>
+  </aside>
+
+  <header class="topbar">
+    <button class="btn-menu" id="btn-menu">☰</button>
+    <div class="topbar-title" id="topbar-title">💊 Prescripción Médica</div>
+    <div class="topbar-right">
+      <button class="btn btn-secondary btn-volver" style="padding:6px 12px;font-size:.82rem;" onclick="history.back()">← Volver</button>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <div id="alert-main" class="alert"></div>
+
+    <!-- Vista de prescripción existente (F-21) -->
+    <div id="vista-prescripcion" style="display:none;">
+      <div class="card">
+        <div class="rx-header">
+          <div class="rx-logo">🏥 SIGHOSP – ClinicalCare S.A.S.</div>
+          <div class="rx-sub">Prescripción Médica Digital</div>
+        </div>
+        <div id="rx-content"></div>
+        <div class="no-print" style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap;">
+          <button class="btn btn-secondary" onclick="window.print()">🖨️ Imprimir</button>
+          <button class="btn btn-primary" onclick="mostrarFormulario()">+ Nueva prescripción</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Formulario nueva prescripción (F-20) -->
+    <div id="form-prescripcion">
+      <div class="card">
+        <div class="rx-header">
+          <div class="rx-logo">🏥 SIGHOSP – ClinicalCare S.A.S.</div>
+          <div class="rx-sub">Nueva Prescripción Médica Digital</div>
+        </div>
+
+        <!-- Contexto -->
+        <div class="form-section" style="background:#f8fafc;border-radius:8px;padding:12px 14px;margin-bottom:16px;">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label>ID del episodio HCE *</label>
+              <input type="number" id="hce-id-rx" placeholder="Ej: 1">
+              <span class="field-error" id="err-hce-rx"></span>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label>ID del paciente *</label>
+              <input type="number" id="paciente-id-rx" placeholder="Ej: 1">
+              <span class="field-error" id="err-pac-rx"></span>
+            </div>
+          </div>
+          <p style="font-size:.75rem;color:#94a3b8;margin-top:6px;">💡 Demo: HCE ID = 1, Paciente ID = 1</p>
+        </div>
+
+        <div class="form-group">
+          <label>Diagnóstico de referencia</label>
+          <input type="text" id="diagnostico-ref" placeholder="Ej: I10 – Hipertensión esencial, E11.9 – DM2">
+        </div>
+
+        <!-- Medicamentos (F-20) -->
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <p style="font-weight:700;font-size:.9rem;">💊 Medicamentos</p>
+          <button class="btn btn-secondary" style="padding:5px 12px;font-size:.8rem;" onclick="agregarMedicamento()">+ Agregar medicamento</button>
+        </div>
+
+        <div id="meds-container"></div>
+
+        <div class="form-group" style="margin-top:14px;">
+          <label>Observaciones generales</label>
+          <input type="text" id="obs-generales" placeholder="Ej: Tomar con abundante agua, evitar alcohol...">
+        </div>
+
+        <div id="alert-rx" class="alert"></div>
+
+        <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px;">
+          <button class="btn btn-secondary" onclick="previsualizar()">👁️ Previsualizar</button>
+          <button class="btn btn-primary btn-lg" id="btn-emitir" onclick="emitirPrescripcion()">✅ Emitir prescripción</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="/js/sighosp.js"></script>
+<script>
+if (!requireAuth(['MEDICO','PACIENTE','ADMINISTRADOR'])) { /* redirige */ }
+const u = Auth.user();
+renderUserBar(); initSidebarToggle();
+
+const esMedico = u && u.rol === 'MEDICO';
+(async () => {
+    try {
+      const _u = Auth.user();
+      const _ep = (_u && ['MEDICO','ENFERMERO','ADMINISTRADOR','ADMINISTRADOR'].includes(_u.rol))
+        ? '/dashboard/medico' : '/dashboard/paciente';
+      const _d = await apiFetch(_ep);
+      if (_d.modulosMenu) buildSidebar(_d.modulosMenu, '/prescripcion.html');
+    } catch(e) {
+      const _n = document.getElementById('sidebar-nav');
+      if (_n) _n.innerHTML = '';
+    }
+  })();
+
+const params = new URLSearchParams(window.location.search);
+const verId = params.get('id');
+const hceIdParam = params.get('hceId');
+const pacIdParam = params.get('pacienteId');
+
+if (hceIdParam) document.getElementById('hce-id-rx').value = hceIdParam;
+if (pacIdParam) document.getElementById('paciente-id-rx').value = pacIdParam;
+
+let medCount = 0;
+
+hideLoader();
+
+// ---- Cargar prescripción existente (F-21) ----
+if (verId) {
+  cargarPrescripcion(verId);
+} else {
+  agregarMedicamento(); // Formulario nuevo con 1 medicamento inicial
+}
+
+async function cargarPrescripcion(id) {
+  document.getElementById('form-prescripcion').style.display = 'none';
+  document.getElementById('vista-prescripcion').style.display = 'block';
+  document.getElementById('topbar-title').textContent = '💊 Ver Prescripción';
+  try {
+    const rx = await apiFetch(`/hce/prescripcion/${id}`);
+    renderPrescripcionVista(rx);
+  } catch(e) {
+    showAlert('alert-main', 'No se pudo cargar la prescripción.', 'error');
+  }
+}
+
+function renderPrescripcionVista(rx) {
+  const estadoBadge = {ACTIVA:'badge-success',DISPENSADA:'badge-info',VENCIDA:'badge-gray',ANULADA:'badge-danger'};
+  document.getElementById('rx-content').innerHTML = `
+    <div class="rx-paciente">
+      <div><div class="rx-field-label">Paciente</div><div class="rx-field-value">${rx.nombrePaciente}</div></div>
+      <div><div class="rx-field-label">Médico</div><div class="rx-field-value">${rx.nombreMedico}</div></div>
+      <div><div class="rx-field-label">Fecha de emisión</div><div class="rx-field-value">${rx.fechaEmision}</div></div>
+      <div><div class="rx-field-label">Código</div><div class="rx-field-value" style="color:#1a6fbf;font-weight:800;">${rx.codigoPrescripcion}</div></div>
+    </div>
+    ${rx.diagnosticoReferencia ? `<div style="margin-bottom:12px;"><span style="font-size:.78rem;font-weight:700;color:#94a3b8;">DIAGNÓSTICO:</span><span style="font-size:.875rem;margin-left:8px;">${rx.diagnosticoReferencia}</span></div>` : ''}
+    <div style="margin-bottom:8px;font-weight:700;color:#475569;">Medicamentos prescritos:</div>
+    ${rx.medicamentos.map((m, i) => `
+      <div class="rx-med-item">
+        <div style="margin-bottom:4px;"><span class="rx-num">${i+1}</span><strong>${m.nombreMedicamento} ${m.concentracion||''}</strong> ${m.formaFarmaceutica ? '· '+m.formaFarmaceutica : ''}</div>
+        <div style="font-size:.875rem;color:#475569;margin-left:32px;">
+          📋 ${m.dosis} · ${m.viaAdministracion} · ${m.frecuencia} · por ${m.duracion}
+          ${m.cantidadDispensar ? `· Cantidad: ${m.cantidadDispensar}` : ''}
+        </div>
+        ${m.indicacionesEspeciales ? `<div style="font-size:.8rem;color:#94a3b8;margin-left:32px;margin-top:3px;">💡 ${m.indicacionesEspeciales}</div>` : ''}
+      </div>`).join('')}
+    ${rx.observacionesGenerales ? `<div style="margin-top:12px;background:#f8fafc;border-radius:7px;padding:10px 12px;font-size:.875rem;">${rx.observacionesGenerales}</div>` : ''}
+    <div style="margin-top:16px;display:flex;justify-content:space-between;align-items:center;">
+      <span class="badge ${estadoBadge[rx.estado]||'badge-gray'}">${rx.estado}</span>
+      <div style="text-align:right;font-size:.75rem;color:#94a3b8;">Firma digital: Dr./Dra. ${rx.nombreMedico}<br>ClinicalCare S.A.S. – ${rx.codigoPrescripcion}</div>
+    </div>`;
+}
+
+function mostrarFormulario() {
+  document.getElementById('vista-prescripcion').style.display = 'none';
+  document.getElementById('form-prescripcion').style.display = 'block';
+  if (!document.getElementById('meds-container').children.length) agregarMedicamento();
+}
+
+// ---- Agregar línea medicamento (F-20) ----
+function agregarMedicamento() {
+  medCount++;
+  const id = medCount;
+  const div = document.createElement('div');
+  div.className = 'med-card';
+  div.id = `med-${id}`;
+  div.innerHTML = `
+    <button type="button" class="btn-remove" onclick="eliminarMed(${id})" title="Eliminar">✕</button>
+    <p style="font-size:.82rem;font-weight:700;color:#1a6fbf;margin-bottom:10px;">Medicamento ${id}</p>
+    <div class="med-grid">
+      <div class="form-group" style="margin-bottom:8px;">
+        <label>Nombre del medicamento *</label>
+        <input type="text" id="med-nombre-${id}" placeholder="Ej: Metformina" required>
+      </div>
+      <div class="form-group" style="margin-bottom:8px;">
+        <label>Concentración</label>
+        <input type="text" id="med-conc-${id}" placeholder="Ej: 500mg">
+      </div>
+      <div class="form-group" style="margin-bottom:8px;">
+        <label>Forma farmacéutica</label>
+        <select id="med-forma-${id}">
+          <option value="Tableta">Tableta</option>
+          <option value="Cápsula">Cápsula</option>
+          <option value="Jarabe">Jarabe</option>
+          <option value="Inyectable">Inyectable</option>
+          <option value="Crema">Crema</option>
+          <option value="Gotas">Gotas</option>
+          <option value="Parche">Parche</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom:8px;">
+        <label>Dosis por toma *</label>
+        <input type="text" id="med-dosis-${id}" placeholder="Ej: 1 tableta, 5ml">
+      </div>
+      <div class="form-group" style="margin-bottom:8px;">
+        <label>Vía de administración</label>
+        <select id="med-via-${id}">
+          <option value="Oral">Oral</option>
+          <option value="Intravenosa">Intravenosa</option>
+          <option value="Intramuscular">Intramuscular</option>
+          <option value="Subcutánea">Subcutánea</option>
+          <option value="Tópica">Tópica</option>
+          <option value="Inhalatoria">Inhalatoria</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom:8px;">
+        <label>Frecuencia *</label>
+        <input type="text" id="med-frec-${id}" placeholder="Ej: Cada 8 horas con alimentos">
+      </div>
+      <div class="form-group" style="margin-bottom:8px;">
+        <label>Duración *</label>
+        <input type="text" id="med-dur-${id}" placeholder="Ej: 7 días, 30 días, Indefinido">
+      </div>
+      <div class="form-group" style="margin-bottom:8px;">
+        <label>Cantidad a dispensar</label>
+        <input type="number" id="med-cant-${id}" placeholder="Ej: 30" min="1">
+      </div>
+    </div>
+    <div class="form-group" style="margin-bottom:0;">
+      <label>Indicaciones especiales</label>
+      <input type="text" id="med-ind-${id}" placeholder="Ej: Tomar con alimentos, no mezclar con alcohol...">
+    </div>`;
+  document.getElementById('meds-container').appendChild(div);
+}
+
+function eliminarMed(id) {
+  const el = document.getElementById(`med-${id}`);
+  if (el) el.remove();
+}
+
+// ---- Emitir prescripción (F-20) ----
+async function emitirPrescripcion() {
+  const hceId = document.getElementById('hce-id-rx').value;
+  const pacId = document.getElementById('paciente-id-rx').value;
+  if (!hceId) { showFieldError('hce-rx','Obligatorio.'); return; }
+  if (!pacId) { showFieldError('pac-rx','Obligatorio.'); return; }
+
+  const meds = [];
+  let valido = true;
+  document.querySelectorAll('[id^="med-nombre-"]').forEach(el => {
+    const id = el.id.replace('med-nombre-','');
+    const nombre = el.value.trim();
+    if (!nombre) { valido = false; showAlert('alert-rx','Todos los medicamentos deben tener nombre.','error'); return; }
+    meds.push({
+      nombreMedicamento: nombre,
+      concentracion: document.getElementById(`med-conc-${id}`).value.trim(),
+      formaFarmaceutica: document.getElementById(`med-forma-${id}`).value,
+      dosis: document.getElementById(`med-dosis-${id}`).value.trim() || '1 unidad',
+      viaAdministracion: document.getElementById(`med-via-${id}`).value,
+      frecuencia: document.getElementById(`med-frec-${id}`).value.trim() || 'Según indicación médica',
+      duracion: document.getElementById(`med-dur-${id}`).value.trim() || 'Indefinido',
+      indicacionesEspeciales: document.getElementById(`med-ind-${id}`).value.trim(),
+      cantidadDispensar: document.getElementById(`med-cant-${id}`).value ? parseInt(document.getElementById(`med-cant-${id}`).value) : null,
+    });
+  });
+  if (!valido || !meds.length) { showAlert('alert-rx','Agrega al menos un medicamento con nombre.','error'); return; }
+
+  setLoading('btn-emitir', true, '⏳ Emitiendo…');
+  try {
+    const rx = await apiFetch('/hce/prescripcion', {
+      method:'POST',
+      body: JSON.stringify({
+        historiaClinicaId: parseInt(hceId),
+        pacienteId: parseInt(pacId),
+        diagnosticoReferencia: document.getElementById('diagnostico-ref').value.trim(),
+        observacionesGenerales: document.getElementById('obs-generales').value.trim(),
+        medicamentos: meds,
+      })
+    });
+    // Mostrar vista de prescripción emitida
+    document.getElementById('form-prescripcion').style.display = 'none';
+    document.getElementById('vista-prescripcion').style.display = 'block';
+    renderPrescripcionVista(rx);
+    showAlert('alert-main', `✅ Prescripción emitida. Código: ${rx.codigoPrescripcion}`, 'success');
+  } catch(e) {
+    showAlert('alert-rx', e.mensaje || 'Error al emitir la prescripción.', 'error');
+  } finally {
+    setLoading('btn-emitir', false, '✅ Emitir prescripción');
+  }
+}
+
+function previsualizar() {
+  showAlert('alert-rx', '👁️ Vista previa: agrega todos los datos y luego haz clic en "Emitir".', 'success');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Facturación de Episodio – SIGHOSP ClinicalCare</title>
+  <link rel="stylesheet" href="/css/sighosp.css">
+</head>
+<body>
+
+<div id="page-loader">
+  <div class="spinner"></div>
+  <p>Cargando SIGHOSP…</p>
+</div>
+
+<div id="overlay" class="overlay"></div>
+
+<div class="layout">
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo">SIGH<span>OSP</span></div>
+      <div class="app-sub">ClinicalCare S.A.S.</div>
+    </div>
+    <div class="sidebar-nav" id="sidebar-nav"></div>
+    <div class="sidebar-footer">
+      <div class="user-info">
+        <div class="avatar" id="user-avatar">--</div>
+        <div>
+          <div class="user-name" id="user-name">Cargando…</div>
+          <div class="user-role" id="user-role"></div>
+        </div>
+      </div>
+      <button class="btn-logout" onclick="Auth.logout()">🚪 Cerrar Sesión</button>
+    </div>
+  </aside>
+
+  <header class="topbar">
+    <button class="btn-menu" id="btn-menu">☰</button>
+    <div class="topbar-title">🧾 Facturación del Episodio</div>
+    <div class="topbar-right">
+      <div class="avatar" id="topbar-avatar" style="width:32px;height:32px;font-size:.8rem;">--</div>
+      <span id="topbar-username" style="font-size:.875rem;font-weight:600;color:#475569;"></span>
+    </div>
+  </header>
+
+  <main class="main-content">
+
+    <div id="alert-fac-med" class="alert" style="margin-bottom:16px;"></div>
+
+    <div style="margin-bottom:22px;">
+      <h2 style="font-size:1.3rem;font-weight:800;">Generar Factura de Episodio</h2>
+      <p style="color:#94a3b8;font-size:.875rem;">F-32 – Genera la factura al cerrar una consulta con todos los servicios prestados.</p>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+
+      <!-- Formulario de generación -->
+      <div class="card">
+        <div class="card-title">📋 Datos del Episodio</div>
+
+        <div class="form-group" style="margin-top:12px;">
+          <label class="form-label">Historia Clínica (ID del episodio)</label>
+          <input type="number" id="inp-hce-id" class="form-control" placeholder="Ej: 1" min="1">
+        </div>
+        <div class="form-group">
+          <label class="form-label">— O —  Cita (ID)</label>
+          <input type="number" id="inp-cita-id" class="form-control" placeholder="Ej: 5" min="1">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Copago (COP)</label>
+          <input type="number" id="inp-copago" class="form-control" placeholder="5000" value="5000" min="0">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Observaciones</label>
+          <textarea id="inp-obs" class="form-control" rows="2" placeholder="Observaciones adicionales…"></textarea>
+        </div>
+
+        <button class="btn btn-primary" onclick="generarFactura()" id="btn-generar">
+          🧾 Generar Factura
+        </button>
+      </div>
+
+      <!-- Previsualización -->
+      <div class="card" id="card-preview" style="display:none;">
+        <div class="card-title">✅ Factura Generada</div>
+        <div id="factura-preview" style="margin-top:12px;"></div>
+        <div style="display:flex;gap:10px;margin-top:16px;">
+          <button class="btn btn-primary" onclick="imprimirFactura()">🖨️ Imprimir / PDF</button>
+          <button class="btn btn-secondary" onclick="document.getElementById('card-preview').style.display='none'">Nueva factura</button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Últimas facturas emitidas -->
+    <div class="card" style="margin-top:20px;">
+      <div class="card-title">📂 Facturas de Mis Pacientes</div>
+      <div class="table-wrapper">
+        <table class="data-table">
+          <thead>
+            <tr><th>N° Factura</th><th>Paciente</th><th>Fecha</th><th>Total</th><th>Estado</th><th>Acción</th></tr>
+          </thead>
+          <tbody id="tabla-mis-facturas">
+            <tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:20px;">–</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script src="/js/sighosp.js"></script>
+<script>
+  requireAuth(['MEDICO','ADMINISTRATIVO','ADMINISTRADOR']);
+  renderUserBar();
+  initSidebarToggle();
+  hideLoader();
+
+  async function cargarMenu() {
+    try {
+      const d = await apiFetch('/dashboard/medico');
+      buildSidebar(d.modulosMenu || [], '/facturacion-medico.html');
+    } catch(e) { buildSidebar([], '/facturacion-medico.html'); }
+  }
+
+  async function generarFactura() {
+    const hceId  = document.getElementById('inp-hce-id').value.trim();
+    const citaId = document.getElementById('inp-cita-id').value.trim();
+    const copago = document.getElementById('inp-copago').value.trim();
+    const obs    = document.getElementById('inp-obs').value.trim();
+
+    if (!hceId && !citaId) {
+      return showAlert('alert-fac-med', 'Ingrese el ID de la historia clínica o de la cita.', 'warning');
+    }
+
+    const body = {};
+    if (hceId)  body.historiaClinicaId = parseInt(hceId);
+    if (citaId) body.citaId = parseInt(citaId);
+    if (copago) body.copago = parseFloat(copago);
+    if (obs)    body.observaciones = obs;
+
+    const btn = document.getElementById('btn-generar');
+    btn.disabled = true; btn.textContent = 'Generando…';
+
+    try {
+      const f = await apiFetch('/facturacion/generar', { method:'POST', body: JSON.stringify(body) });
+      mostrarPreview(f);
+      showAlert('alert-fac-med', '✅ Factura ' + f.numeroFactura + ' generada correctamente.', 'success');
+      cargarMisFacturas();
+    } catch(e) {
+      showAlert('alert-fac-med', 'Error al generar la factura: ' + (e.message || 'intente de nuevo.'), 'danger');
+    } finally {
+      btn.disabled = false; btn.textContent = '🧾 Generar Factura';
+    }
+  }
+
+  function mostrarPreview(f) {
+    document.getElementById('factura-preview').innerHTML = `
+      <div style="border:2px solid #1a6fbf;border-radius:10px;padding:18px;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:12px;">
+          <div>
+            <div style="font-size:1rem;font-weight:800;color:#1e293b;">${f.numeroFactura}</div>
+            <div style="font-size:.8rem;color:#94a3b8;">${f.fechaEmision}</div>
+          </div>
+          <span class="badge badge-warning">${f.estado}</span>
+        </div>
+        <div style="font-size:.875rem;color:#475569;margin-bottom:12px;">Paciente: <strong>${f.nombrePaciente}</strong></div>
+        <table class="data-table" style="margin-bottom:12px;">
+          <thead><tr><th>Servicio</th><th>Descripción</th><th>Valor</th></tr></thead>
+          <tbody>
+            ${(f.lineas||[]).map(l => `<tr>
+              <td><span class="badge badge-info" style="font-size:.72rem;">${l.tipoServicio}</span></td>
+              <td style="font-size:.8rem;">${l.descripcion}</td>
+              <td style="font-weight:600;">${formatCOP(l.valorTotal)}</td>
+            </tr>`).join('')}
+          </tbody>
+        </table>
+        <div style="background:#f8fafc;border-radius:6px;padding:12px;">
+          <div style="display:flex;justify-content:space-between;font-size:.875rem;margin-bottom:4px;">
+            <span>Subtotal</span><span>${formatCOP(f.subtotal)}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:.875rem;margin-bottom:4px;">
+            <span>Copago</span><span style="color:#e74c3c;">${formatCOP(f.copago)}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-weight:800;font-size:1rem;padding-top:8px;border-top:1px solid #e2e8f0;">
+            <span>TOTAL</span><span style="color:#1a6fbf;">${formatCOP(f.total)}</span>
+          </div>
+        </div>
+      </div>`;
+    document.getElementById('card-preview').style.display = 'block';
+  }
+
+  function imprimirFactura() { window.print(); }
+
+  async function cargarMisFacturas() {
+    // Se muestra una tabla genérica – en Sprint 5 se puede filtrar por médico
+    document.getElementById('tabla-mis-facturas').innerHTML =
+      '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:20px;">Use la factura generada para ver el detalle completo.</td></tr>';
+  }
+
+  function formatCOP(v) {
+    return '$ ' + (parseFloat(v)||0).toLocaleString('es-CO');
+  }
+
+  cargarMenu();
+  document.getElementById('page-loader').style.display = 'none';
+</script>
+</body>
+</html>
